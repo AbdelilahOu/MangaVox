@@ -4,13 +4,13 @@ Delivery phases for MangaVox. Issues are linked as they are created.
 
 - **Linear project:** https://linear.app/ir7aln/project/mangavox-73918da57c3b
 
-| Phase   | Milestone                              | Status      |
-| ------- | -------------------------------------- | ----------- |
-| Phase 0 | Setup & Docs                           | Complete    |
-| Phase 1 | Foundation & Infra Spike (#1)          | Complete    |
-| Phase 2 | Upload & Manga Parsing (#12)           | Complete    |
-| Phase 3 | Voice Casting & ElevenLabs Audio (#23) | In Progress |
-| Phase 4 | Synced Reader & Polish                 | Planned     |
+| Phase   | Milestone                              | Status   |
+| ------- | -------------------------------------- | -------- |
+| Phase 0 | Setup & Docs                           | Complete |
+| Phase 1 | Foundation & Infra Spike (#1)          | Complete |
+| Phase 2 | Upload & Manga Parsing (#12)           | Complete |
+| Phase 3 | Voice Casting & ElevenLabs Audio (#23) | Complete |
+| Phase 4 | Synced Reader & Polish                 | Planned  |
 
 ## Phase 0 — complete
 
@@ -40,13 +40,13 @@ Initial Better-T-Stack scaffold and documentation foundation (`AGENTS.md`, `CLAU
 - #16 (#22) Client-side `pdfjs-dist` PDF/image-to-WebP splitter & batch uploader UI (`/upload`)
 - #17 (#21) Private library screen showing volumes, chapters, and live processing status (`/dashboard`)
 
-## Phase 3 — Voice Casting & ElevenLabs Audio (#23)
+## Phase 3 — complete (#23)
 
-- #24 Fix: Align `completeUpload` -> `startChapterParse` status transition & guard `/upload` in SSR middleware
-- #25 D1 schema & migrations for audio assets, bubble audio links & user TTS quotas
-- #26 Quotas & character voice casting API (`packages/api/src/modules/quotas` & `voices`)
-- #27 ElevenLabs TTS + timestamps adapter, R2 content-hash dedup, `AudioWorkflow` & private audio routes
-- #28 Voice casting & audio generation UI (`/volumes/:volumeId/voices`)
+- #24 (#29) Fix: Align `completeUpload` -> `startChapterParse` status transition & guard `/upload` & `/voices` in SSR middleware
+- #25 (#30) D1 schema & migrations for audio assets, bubble audio links & user TTS quotas
+- #26 (#31) Quotas & character voice casting API (`packages/api/src/modules/quotas` & `voices`)
+- #27 (#32) ElevenLabs TTS + timestamps adapter, R2 content-hash dedup, `AudioWorkflow` & private `/api/media/audio/:id` routes
+- #28 (#33) Voice casting & audio generation UI (`/volumes/:volumeId/voices`) + Library link
 
 ## Phase 4 — Synced Reader & Polish
 

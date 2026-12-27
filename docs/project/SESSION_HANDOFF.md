@@ -26,17 +26,14 @@ Follow-ups:<out-of-scope problems found, or "none">
 
 ## Latest handoff
 
-- **Phase 2 complete (#12):** All 5 issues merged to `main` via reviewed PRs with green CI:
-  `#13` (#18 D1 manga schema & migrations), `#14` (#19 `volumes` oRPC module, R2 adapter & private
-  `/api/media/pages/:pageId` routes), `#15` (#20 `analysis` oRPC module, Gemini 2.5 Flash adapter,
-  `ChapterWorkflow` & Alchemy `CHAPTER_WORKFLOW` binding), `#17` (#21 private Library UI with live
-  polling & delete confirmation dialogs), and `#16` (#22 browser-only `pdfjs-dist` WebP splitter &
-  `/upload` batch uploader UI).
-- **Follow-ups noted:**
-  - Align `completeChapterUpload` (`status = "queued"` without `workflowInstanceId`) with
-    `startChapterParse` (`analysis.service.ts`) so `completeUpload -> startChapterParse` succeeds
-    without `CONFLICT`, and add `"/upload"` to `PROTECTED_ROUTE_PREFIXES` in
-    `apps/web/src/lib/auth-guard.ts`.
-  - Tighten Better Auth `sameSite: "lax"` cookie config in `packages/auth/src/index.ts`; migrate or
-    retire legacy scaffold components in `apps/web/src/components/`.
-- **Next:** Plan and approve Phase 3 issues (Voice Casting & ElevenLabs Audio) from [ROADMAP](ROADMAP.md).
+- **Phase 3 complete (#23):** All 5 issues merged to `main` via reviewed PRs with green CI (111 tests
+  passing across `packages/api` and `apps/web`): `#24` (#29 `completeUpload` -> `startChapterParse`
+  alignment & `/upload` + `/voices` SSR guards), `#25` (#30 D1 `audioAsset`, `bubbleAudio`,
+  `userQuota` & `chapter.audioStatus` schema/migration), `#26` (#31 `quotas` & `voices` oRPC
+  modules + curated voice catalog), `#27` (#32 ElevenLabs TTS + timestamps adapter, per-user R2
+  content-hash dedup, `AudioWorkflow` & private `/api/media/audio/:id` routes), and `#28` (#33
+  `/volumes/:volumeId/voices` UI + Library link).
+- **Follow-ups noted:** Tighten Better Auth `sameSite: "lax"` cookie config in
+  `packages/auth/src/index.ts`; migrate or retire legacy scaffold components in
+  `apps/web/src/components/`.
+- **Next:** Plan and approve Phase 4 issues (Synced Reader & Polish) from [ROADMAP](ROADMAP.md).
