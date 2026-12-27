@@ -9,6 +9,9 @@ export type ReadingDirection = (typeof READING_DIRECTIONS)[number];
 export const CHAPTER_STATUSES = ["uploading", "queued", "parsing", "parsed", "failed"] as const;
 export type ChapterStatus = (typeof CHAPTER_STATUSES)[number];
 
+export const CHAPTER_AUDIO_STATUSES = ["idle", "queued", "generating", "ready", "failed"] as const;
+export type ChapterAudioStatus = (typeof CHAPTER_AUDIO_STATUSES)[number];
+
 export const PAGE_STATUSES = ["pending", "uploaded", "parsing", "parsed", "failed"] as const;
 export type PageStatus = (typeof PAGE_STATUSES)[number];
 
@@ -51,6 +54,9 @@ export const chapter = sqliteTable(
     pageCount: integer("page_count").default(0).notNull(),
     errorMessage: text("error_message"),
     workflowInstanceId: text("workflow_instance_id"),
+    audioStatus: text("audio_status", { enum: CHAPTER_AUDIO_STATUSES }).default("idle").notNull(),
+    audioWorkflowInstanceId: text("audio_workflow_instance_id"),
+    audioErrorMessage: text("audio_error_message"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
