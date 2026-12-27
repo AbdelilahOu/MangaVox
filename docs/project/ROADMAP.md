@@ -4,13 +4,13 @@ Delivery phases for MangaVox. Issues are linked as they are created.
 
 - **Linear project:** https://linear.app/ir7aln/project/mangavox-73918da57c3b
 
-| Phase   | Milestone                              | Status      |
-| ------- | -------------------------------------- | ----------- |
-| Phase 0 | Setup & Docs                           | Complete    |
-| Phase 1 | Foundation & Infra Spike (#1)          | Complete    |
-| Phase 2 | Upload & Manga Parsing (#12)           | Complete    |
-| Phase 3 | Voice Casting & ElevenLabs Audio (#23) | Complete    |
-| Phase 4 | Synced Reader & Polish (#34)           | In Progress |
+| Phase   | Milestone                              | Status   |
+| ------- | -------------------------------------- | -------- |
+| Phase 0 | Setup & Docs                           | Complete |
+| Phase 1 | Foundation & Infra Spike (#1)          | Complete |
+| Phase 2 | Upload & Manga Parsing (#12)           | Complete |
+| Phase 3 | Voice Casting & ElevenLabs Audio (#23) | Complete |
+| Phase 4 | Synced Reader & Polish (#34)           | Complete |
 
 ## Phase 0 — complete
 
@@ -48,9 +48,9 @@ Initial Better-T-Stack scaffold and documentation foundation (`AGENTS.md`, `CLAU
 - #27 (#32) ElevenLabs TTS + timestamps adapter, R2 content-hash dedup, `AudioWorkflow` & private `/api/media/audio/:id` routes
 - #28 (#33) Voice casting & audio generation UI (`/volumes/:volumeId/voices`) + Library link
 
-## Phase 4 — Synced Reader & Polish (#34)
+## Phase 4 — complete (#34)
 
-- #35 Playback API module (`packages/api/src/modules/playback`): unified chapter reader manifest & reading-direction toggle
-- #36 Auth & UI polish: same-origin Better Auth `sameSite: "lax"` cookies & migrate legacy auth forms/user menu to `~/components/ui`
-- #37 Interactive Solid 2 synced manga reader (`/reader/:chapterId`): SVG bubble highlighting, ElevenLabs timestamp sync, scrubbing, RTL/LTR toggle & retry
-- #38 Library & Voices reader entry points: wire Read / Listen links to `/reader/:chapterId`
+- #35 (#39) Playback API module (`packages/api/src/modules/playback`): unified chapter reader manifest & reading-direction toggle
+- #36 (#40) Auth & UI polish: same-origin Better Auth `sameSite: "lax"` cookies & migrate legacy auth forms/user menu to `~/components/ui`
+- #37 (#42) Interactive Solid 2 synced manga reader (`/reader/:chapterId`): SVG bubble highlighting, ElevenLabs timestamp sync, scrubbing, RTL/LTR toggle & retry
+- #38 (#41) Library & Voices reader entry points: wire Read / Listen links to `/reader/:chapterId`

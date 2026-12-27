@@ -26,14 +26,9 @@ Follow-ups:<out-of-scope problems found, or "none">
 
 ## Latest handoff
 
-- **Phase 3 complete (#23):** All 5 issues merged to `main` via reviewed PRs with green CI (111 tests
-  passing across `packages/api` and `apps/web`): `#24` (#29 `completeUpload` -> `startChapterParse`
-  alignment & `/upload` + `/voices` SSR guards), `#25` (#30 D1 `audioAsset`, `bubbleAudio`,
-  `userQuota` & `chapter.audioStatus` schema/migration), `#26` (#31 `quotas` & `voices` oRPC
-  modules + curated voice catalog), `#27` (#32 ElevenLabs TTS + timestamps adapter, per-user R2
-  content-hash dedup, `AudioWorkflow` & private `/api/media/audio/:id` routes), and `#28` (#33
-  `/volumes/:volumeId/voices` UI + Library link).
-- **Follow-ups noted:** Tighten Better Auth `sameSite: "lax"` cookie config in
-  `packages/auth/src/index.ts`; migrate or retire legacy scaffold components in
-  `apps/web/src/components/`.
-- **Next:** Plan and approve Phase 4 issues (Synced Reader & Polish) from [ROADMAP](ROADMAP.md).
+- **Phase 4 complete (#34) — All roadmap phases (0–4) shipped to `main`:**
+  - `#35` (#39): `playback` oRPC module (`getChapterPlaybackManifest`, `updateVolumeReadingDirection`, D1-safe chunked queries, strict ownership isolation).
+  - `#36` (#40): Tightened Better Auth cookies to `sameSite: "lax"` (HTTPS/prod-aware `secure`), migrated `SignInForm` / `SignUpForm` / `UserMenu` to `~/components/ui` + design tokens, retired legacy `header.tsx`.
+  - `#38` (#41): Wired "Read / Listen" and "Open Reader" links to `/reader/:chapterId` in Library and Voice Casting screens.
+  - `#37` (#42): Built interactive Solid 2 synced manga reader (`/reader/:chapterId`) with SVG `0..1000` panel & bubble highlight overlays, clickable scrubbing, lazy ElevenLabs `wordTimings` caption sync, `HTMLAudioElement` playback/speed/auto-advance, RTL/LTR keyboard nav & toggle, and inline page/bubble retry.
+- **Next:** Local end-to-end smoke test with live `GEMINI_API_KEY` + `ELEVENLABS_API_KEY` (`bun run dev`), then production deployment (`bun run deploy`) to `mangavox.ar7al.dev` when ready.
