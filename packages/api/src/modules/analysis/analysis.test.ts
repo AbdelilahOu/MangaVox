@@ -1,4 +1,12 @@
-import type { ChapterStatus, PageStatus, ReadingDirection } from "@MangaVox/db/schema/manga";
+import type { Database } from "@MangaVox/db";
+import {
+  character,
+  panel,
+  speechBubble,
+  type ChapterStatus,
+  type PageStatus,
+  type ReadingDirection,
+} from "@MangaVox/db/schema/manga";
 import { createRouterClient, ORPCError } from "@orpc/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -13,6 +21,11 @@ import {
   type PageAnalysisResult,
 } from "./analysis.schemas";
 import {
+  CHARACTER_INSERT_CHUNK_SIZE,
+  PANEL_INSERT_CHUNK_SIZE,
+  SPEECH_BUBBLE_INSERT_CHUNK_SIZE,
+  chunkArray,
+  createDrizzleAnalysisRepository,
   getChapterParseContext,
   markChapterParseCompleted,
   markChapterParseFailed,
@@ -772,5 +785,138 @@ describe("analysis.router ownership isolation & retry transitions", () => {
       (err: unknown) => err instanceof ORPCError && err.code === "CONFLICT",
     );
     expect(enqueueParsing).not.toHaveBeenCalled();
+  });
+});
+
+describe("createDrizzleAnalysisRepository D1 batch insert chunking", () => {
+  function createMockInsertDb() {
+    const deleteCalls: unknown[] = [];
+    const insertCalls: Array<{ table: unknown; rows: unknown[]; onConflictDoNothing: boolean }> =
+      [];
+
+    const db = {
+      delete: vi.fn((table: unknown) => ({
+        where: vi.fn(async () => {
+          deleteCalls.push(table);
+        }),
+      })),
+      insert: vi.fn((table: unknown) => ({
+        values: vi.fn((rows: unknown[]) => {
+          const entry = { table, rows, onConflictDoNothing: false };
+          insertCalls.push(entry);
+          const promise = Promise.resolve();
+          return Object.assign(promise, {
+            onConflictDoNothing: vi.fn(async () => {
+              entry.onConflictDoNothing = true;
+            }),
+          });
+        }),
+      })),
+    } as unknown as Database;
+
+    return { db, deleteCalls, insertCalls };
+  }
+
+  it("chunks arrays cleanly and rejects non-positive chunk sizes", () => {
+    expect(chunkArray([], 6)).toEqual([]);
+    expect(chunkArray([1, 2, 3], 6)).toEqual([[1, 2, 3]]);
+    expect(chunkArray([1, 2, 3, 4, 5, 6], 3)).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
+    expect(chunkArray([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(() => chunkArray([1], 0)).toThrow(RangeError);
+    expect(() => chunkArray([1], -2)).toThrow(RangeError);
+    expect(() => chunkArray([1], 1.5)).toThrow(RangeError);
+  });
+
+  it("chunks dense page characters, panels, and speech bubbles under D1's 100-parameter limit", async () => {
+    const { db, deleteCalls, insertCalls } = createMockInsertDb();
+    const repo = createDrizzleAnalysisRepository(db);
+
+    const characters = Array.from({ length: 12 }, (_, idx) => ({
+      id: `char-${idx + 1}`,
+      volumeId: "vol-1",
+      userId: "test-user-1",
+      name: `Character ${idx + 1}`,
+    }));
+
+    await repo.insertCharacters(characters);
+
+    const panels: PanelRecord[] = Array.from({ length: 12 }, (_, idx) => ({
+      id: `panel-${idx + 1}`,
+      pageId: "page-1",
+      userId: "test-user-1",
+      orderIndex: idx,
+      boxX: 0,
+      boxY: idx * 50,
+      boxW: 400,
+      boxH: 40,
+    }));
+
+    const bubbles: SpeechBubbleRecord[] = Array.from({ length: 15 }, (_, idx) => ({
+      id: `bubble-${idx + 1}`,
+      panelId: `panel-${(idx % 12) + 1}`,
+      pageId: "page-1",
+      userId: "test-user-1",
+      characterId: `char-${(idx % 12) + 1}`,
+      orderIndex: idx,
+      boxX: 10,
+      boxY: 10,
+      boxW: 100,
+      boxH: 40,
+      text: `Dialogue line ${idx + 1}`,
+      speakerName: `Character ${(idx % 12) + 1}`,
+      emotion: "neutral",
+      isNarration: false,
+    }));
+
+    await repo.replacePagePanelsAndBubbles({
+      pageId: "page-1",
+      userId: "test-user-1",
+      panels,
+      bubbles,
+    });
+
+    expect(deleteCalls).toEqual([speechBubble, panel]);
+
+    const characterInserts = insertCalls.filter((call) => call.table === character);
+    const panelInserts = insertCalls.filter((call) => call.table === panel);
+    const bubbleInserts = insertCalls.filter((call) => call.table === speechBubble);
+
+    expect(characterInserts.map((c) => c.rows.length)).toEqual([10, 2]);
+    expect(characterInserts.every((c) => c.rows.length <= CHARACTER_INSERT_CHUNK_SIZE)).toBe(true);
+    expect(characterInserts.every((c) => c.onConflictDoNothing)).toBe(true);
+    expect(characterInserts.flatMap((c) => c.rows)).toEqual(characters);
+
+    expect(panelInserts.map((c) => c.rows.length)).toEqual([10, 2]);
+    expect(panelInserts.every((c) => c.rows.length <= PANEL_INSERT_CHUNK_SIZE)).toBe(true);
+    expect(panelInserts.flatMap((c) => c.rows)).toEqual(panels);
+
+    expect(bubbleInserts.map((c) => c.rows.length)).toEqual([6, 6, 3]);
+    expect(bubbleInserts.every((c) => c.rows.length <= SPEECH_BUBBLE_INSERT_CHUNK_SIZE)).toBe(true);
+    expect(bubbleInserts.flatMap((c) => c.rows)).toEqual(bubbles);
+
+    // Every batch stays strictly under D1's 100 bound parameter limit
+    const MAX_D1_PARAMS = 100;
+    expect(CHARACTER_INSERT_CHUNK_SIZE * 6).toBeLessThan(MAX_D1_PARAMS);
+    expect(PANEL_INSERT_CHUNK_SIZE * 8).toBeLessThan(MAX_D1_PARAMS);
+    expect(SPEECH_BUBBLE_INSERT_CHUNK_SIZE * 14).toBeLessThan(MAX_D1_PARAMS);
+  });
+
+  it("skips insert statements when character, panel, or bubble arrays are empty", async () => {
+    const { db, deleteCalls, insertCalls } = createMockInsertDb();
+    const repo = createDrizzleAnalysisRepository(db);
+
+    await repo.insertCharacters([]);
+    await repo.replacePagePanelsAndBubbles({
+      pageId: "page-1",
+      userId: "test-user-1",
+      panels: [],
+      bubbles: [],
+    });
+
+    expect(deleteCalls).toEqual([speechBubble, panel]);
+    expect(insertCalls).toHaveLength(0);
   });
 });

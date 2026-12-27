@@ -40,6 +40,15 @@ import {
 } from "./tts.schemas";
 
 const MAX_ERROR_MESSAGE_LENGTH = 500;
+const IN_ARRAY_CHUNK_SIZE = 50;
+
+function chunkArray<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
 
 export type TtsChapterRecord = {
   id: string;
@@ -239,36 +248,52 @@ export function createDrizzleTtsRepository(db: Database): TtsRepository {
 
     async listPanelsForPages(pageIds, userId) {
       if (pageIds.length === 0) return [];
-      return db
-        .select({
-          id: panel.id,
-          pageId: panel.pageId,
-          userId: panel.userId,
-          orderIndex: panel.orderIndex,
-        })
-        .from(panel)
-        .where(and(inArray(panel.pageId, pageIds), eq(panel.userId, userId)))
-        .orderBy(asc(panel.orderIndex));
+      const results: TtsPanelRecord[] = [];
+      for (const pageIdChunk of chunkArray(pageIds, IN_ARRAY_CHUNK_SIZE)) {
+        const rows = await db
+          .select({
+            id: panel.id,
+            pageId: panel.pageId,
+            userId: panel.userId,
+            orderIndex: panel.orderIndex,
+          })
+          .from(panel)
+          .where(and(inArray(panel.pageId, pageIdChunk), eq(panel.userId, userId)))
+          .orderBy(asc(panel.orderIndex));
+        results.push(...rows);
+      }
+      if (pageIds.length > IN_ARRAY_CHUNK_SIZE) {
+        results.sort((a, b) => a.orderIndex - b.orderIndex);
+      }
+      return results;
     },
 
     async listBubblesForPages(pageIds, userId) {
       if (pageIds.length === 0) return [];
-      return db
-        .select({
-          id: speechBubble.id,
-          panelId: speechBubble.panelId,
-          pageId: speechBubble.pageId,
-          userId: speechBubble.userId,
-          characterId: speechBubble.characterId,
-          orderIndex: speechBubble.orderIndex,
-          text: speechBubble.text,
-          speakerName: speechBubble.speakerName,
-          emotion: speechBubble.emotion,
-          isNarration: speechBubble.isNarration,
-        })
-        .from(speechBubble)
-        .where(and(inArray(speechBubble.pageId, pageIds), eq(speechBubble.userId, userId)))
-        .orderBy(asc(speechBubble.orderIndex));
+      const results: TtsSpeechBubbleRecord[] = [];
+      for (const pageIdChunk of chunkArray(pageIds, IN_ARRAY_CHUNK_SIZE)) {
+        const rows = await db
+          .select({
+            id: speechBubble.id,
+            panelId: speechBubble.panelId,
+            pageId: speechBubble.pageId,
+            userId: speechBubble.userId,
+            characterId: speechBubble.characterId,
+            orderIndex: speechBubble.orderIndex,
+            text: speechBubble.text,
+            speakerName: speechBubble.speakerName,
+            emotion: speechBubble.emotion,
+            isNarration: speechBubble.isNarration,
+          })
+          .from(speechBubble)
+          .where(and(inArray(speechBubble.pageId, pageIdChunk), eq(speechBubble.userId, userId)))
+          .orderBy(asc(speechBubble.orderIndex));
+        results.push(...rows);
+      }
+      if (pageIds.length > IN_ARRAY_CHUNK_SIZE) {
+        results.sort((a, b) => a.orderIndex - b.orderIndex);
+      }
+      return results;
     },
 
     async listVolumeCharacters(volumeId, userId) {
@@ -324,22 +349,27 @@ export function createDrizzleTtsRepository(db: Database): TtsRepository {
 
     async findAudioAssetsByIds(audioAssetIds, userId) {
       if (audioAssetIds.length === 0) return [];
-      return db
-        .select({
-          id: audioAsset.id,
-          userId: audioAsset.userId,
-          contentHash: audioAsset.contentHash,
-          voiceId: audioAsset.voiceId,
-          modelId: audioAsset.modelId,
-          emotion: audioAsset.emotion,
-          audioR2Key: audioAsset.audioR2Key,
-          timingR2Key: audioAsset.timingR2Key,
-          durationMs: audioAsset.durationMs,
-          charCount: audioAsset.charCount,
-          byteSize: audioAsset.byteSize,
-        })
-        .from(audioAsset)
-        .where(and(inArray(audioAsset.id, audioAssetIds), eq(audioAsset.userId, userId)));
+      const results: AudioAssetRecord[] = [];
+      for (const idChunk of chunkArray(audioAssetIds, IN_ARRAY_CHUNK_SIZE)) {
+        const rows = await db
+          .select({
+            id: audioAsset.id,
+            userId: audioAsset.userId,
+            contentHash: audioAsset.contentHash,
+            voiceId: audioAsset.voiceId,
+            modelId: audioAsset.modelId,
+            emotion: audioAsset.emotion,
+            audioR2Key: audioAsset.audioR2Key,
+            timingR2Key: audioAsset.timingR2Key,
+            durationMs: audioAsset.durationMs,
+            charCount: audioAsset.charCount,
+            byteSize: audioAsset.byteSize,
+          })
+          .from(audioAsset)
+          .where(and(inArray(audioAsset.id, idChunk), eq(audioAsset.userId, userId)));
+        results.push(...rows);
+      }
+      return results;
     },
 
     async findAudioAssetByContentHash(userId, contentHash) {
@@ -365,22 +395,27 @@ export function createDrizzleTtsRepository(db: Database): TtsRepository {
 
     async findAudioAssetsByContentHashes(userId, contentHashes) {
       if (contentHashes.length === 0) return [];
-      return db
-        .select({
-          id: audioAsset.id,
-          userId: audioAsset.userId,
-          contentHash: audioAsset.contentHash,
-          voiceId: audioAsset.voiceId,
-          modelId: audioAsset.modelId,
-          emotion: audioAsset.emotion,
-          audioR2Key: audioAsset.audioR2Key,
-          timingR2Key: audioAsset.timingR2Key,
-          durationMs: audioAsset.durationMs,
-          charCount: audioAsset.charCount,
-          byteSize: audioAsset.byteSize,
-        })
-        .from(audioAsset)
-        .where(and(eq(audioAsset.userId, userId), inArray(audioAsset.contentHash, contentHashes)));
+      const results: AudioAssetRecord[] = [];
+      for (const hashChunk of chunkArray(contentHashes, IN_ARRAY_CHUNK_SIZE)) {
+        const rows = await db
+          .select({
+            id: audioAsset.id,
+            userId: audioAsset.userId,
+            contentHash: audioAsset.contentHash,
+            voiceId: audioAsset.voiceId,
+            modelId: audioAsset.modelId,
+            emotion: audioAsset.emotion,
+            audioR2Key: audioAsset.audioR2Key,
+            timingR2Key: audioAsset.timingR2Key,
+            durationMs: audioAsset.durationMs,
+            charCount: audioAsset.charCount,
+            byteSize: audioAsset.byteSize,
+          })
+          .from(audioAsset)
+          .where(and(eq(audioAsset.userId, userId), inArray(audioAsset.contentHash, hashChunk)));
+        results.push(...rows);
+      }
+      return results;
     },
 
     async insertAudioAsset(row) {
