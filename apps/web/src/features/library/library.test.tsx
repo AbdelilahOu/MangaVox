@@ -285,6 +285,85 @@ describe("LibraryScreen", () => {
     expect(voiceLinks).toHaveLength(2);
     expect(voiceLinks[0]?.getAttribute("href")).toBe("/volumes/vol-rtl/voices");
     expect(voiceLinks[1]?.getAttribute("href")).toBe("/volumes/vol-ltr/voices");
+
+    // Only parsed chapter renders a Read / Listen link to /reader/:chapterId
+    const readerLinks = screen.getAllByRole("link", { name: "Read / Listen" });
+    expect(readerLinks).toHaveLength(1);
+    expect(readerLinks[0]?.getAttribute("href")).toBe("/reader/ch-1");
+  });
+
+  it("renders Read / Listen links only for parsed chapters and highlights audio-ready chapters", async () => {
+    const volume = makeVolume({
+      id: "vol-reader-links",
+      title: "Reader Entry Vol. 1",
+      chapters: [
+        makeChapter({
+          id: "ch-parsed-ready",
+          volumeId: "vol-reader-links",
+          chapterNumber: 1,
+          title: "Voiced Chapter",
+          status: "parsed",
+          audioStatus: "ready",
+        }),
+        makeChapter({
+          id: "ch-parsed-idle",
+          volumeId: "vol-reader-links",
+          chapterNumber: 2,
+          title: "Silent Chapter",
+          status: "parsed",
+          audioStatus: "idle",
+        }),
+        makeChapter({
+          id: "ch-uploading",
+          volumeId: "vol-reader-links",
+          chapterNumber: 3,
+          title: "Uploading Chapter",
+          status: "uploading",
+          audioStatus: "idle",
+        }),
+        makeChapter({
+          id: "ch-queued",
+          volumeId: "vol-reader-links",
+          chapterNumber: 4,
+          title: "Queued Chapter",
+          status: "queued",
+          audioStatus: "idle",
+        }),
+        makeChapter({
+          id: "ch-parsing",
+          volumeId: "vol-reader-links",
+          chapterNumber: 5,
+          title: "Parsing Chapter",
+          status: "parsing",
+          audioStatus: "idle",
+        }),
+        makeChapter({
+          id: "ch-failed",
+          volumeId: "vol-reader-links",
+          chapterNumber: 6,
+          title: "Failed Chapter",
+          status: "failed",
+          audioStatus: "idle",
+          errorMessage: "Parse failed",
+        }),
+      ],
+    });
+
+    listVolumesMock.mockResolvedValue([volume]);
+
+    renderLibrary();
+
+    expect(await screen.findByText("Reader Entry Vol. 1")).toBeTruthy();
+
+    const readerLinks = screen.getAllByRole("link", { name: "Read / Listen" });
+    expect(readerLinks).toHaveLength(2);
+    expect(readerLinks[0]?.getAttribute("href")).toBe("/reader/ch-parsed-ready");
+    expect(readerLinks[0]?.getAttribute("data-audio-ready")).toBe("true");
+    expect(readerLinks[0]?.className).toContain("bg-accent");
+
+    expect(readerLinks[1]?.getAttribute("href")).toBe("/reader/ch-parsed-idle");
+    expect(readerLinks[1]?.getAttribute("data-audio-ready")).toBeNull();
+    expect(readerLinks[1]?.className).toContain("bg-surface-elevated");
   });
 
   it("retries a failed chapter when clicking Retry parse", async () => {

@@ -519,5 +519,73 @@ describe("VoicesScreen", () => {
     await waitFor(() => {
       expect(startChapterAudioMock).toHaveBeenCalledWith({ chapterId: "ch-fail" });
     });
+
+    // Open Reader links render only for parsed chapters (ch-idle, ch-gen, ch-fail), not ch-unparsed
+    const readerLinks = screen.getAllByRole("link", { name: "Open Reader" });
+    expect(readerLinks).toHaveLength(3);
+    expect(readerLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/reader/ch-idle",
+      "/reader/ch-gen",
+      "/reader/ch-fail",
+    ]);
+  });
+
+  it("renders Open Reader links only for parsed chapters and highlights audio-ready chapters", async () => {
+    const volume = makeVolume({
+      chapters: [
+        makeChapter({
+          id: "ch-ready",
+          chapterNumber: 1,
+          title: "Ready for Playback",
+          status: "parsed",
+          audioStatus: "ready",
+        }),
+        makeChapter({
+          id: "ch-parsed-idle",
+          chapterNumber: 2,
+          title: "Parsed Without Audio",
+          status: "parsed",
+          audioStatus: "idle",
+        }),
+        makeChapter({
+          id: "ch-uploading",
+          chapterNumber: 3,
+          title: "Uploading Chapter",
+          status: "uploading",
+          audioStatus: "idle",
+        }),
+        makeChapter({
+          id: "ch-failed-parse",
+          chapterNumber: 4,
+          title: "Failed Parse",
+          status: "failed",
+          audioStatus: "idle",
+        }),
+      ],
+    });
+
+    getVolumeMock.mockResolvedValue(volume);
+    listVoicesMock.mockResolvedValue(SAMPLE_VOICES);
+    listVolumeCharactersMock.mockResolvedValue({
+      volumeId: "vol-1",
+      narratorVoiceId: "voice-george",
+      characters: [],
+    });
+    getMyQuotaMock.mockResolvedValue(makeQuota());
+
+    renderVoicesScreen();
+
+    expect(await screen.findByText("Ready for Playback")).toBeTruthy();
+
+    const readerLinks = screen.getAllByRole("link", { name: "Open Reader" });
+    expect(readerLinks).toHaveLength(2);
+
+    expect(readerLinks[0]?.getAttribute("href")).toBe("/reader/ch-ready");
+    expect(readerLinks[0]?.getAttribute("data-audio-ready")).toBe("true");
+    expect(readerLinks[0]?.className).toContain("bg-accent");
+
+    expect(readerLinks[1]?.getAttribute("href")).toBe("/reader/ch-parsed-idle");
+    expect(readerLinks[1]?.getAttribute("data-audio-ready")).toBeNull();
+    expect(readerLinks[1]?.className).toContain("bg-surface-elevated");
   });
 });
