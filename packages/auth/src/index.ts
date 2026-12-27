@@ -9,6 +9,20 @@ export type AuthConfig = {
   CORS_ORIGIN: string;
 };
 
+export function resolveCookieAttributes(
+  baseURL: string,
+  nodeEnv = typeof process !== "undefined" ? process.env?.NODE_ENV : undefined,
+) {
+  const isHttps = baseURL.trim().toLowerCase().startsWith("https://");
+  const isProd = nodeEnv === "production";
+
+  return {
+    sameSite: "lax" as const,
+    secure: isHttps || isProd,
+    httpOnly: true as const,
+  };
+}
+
 export function createAuth(
   env: AuthConfig,
   database: Database,
@@ -24,11 +38,7 @@ export function createAuth(
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     advanced: {
-      defaultCookieAttributes: {
-        sameSite: "none",
-        secure: true,
-        httpOnly: true,
-      },
+      defaultCookieAttributes: resolveCookieAttributes(env.BETTER_AUTH_URL),
     },
     plugins: [],
   });

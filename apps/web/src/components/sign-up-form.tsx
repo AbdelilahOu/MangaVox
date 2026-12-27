@@ -2,6 +2,15 @@ import { useNavigate } from "@solidjs/router";
 import { createSignal, onSettled, Show } from "solid-js";
 import z from "zod";
 
+import {
+  Button,
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  Input,
+  Separator,
+} from "~/components/ui";
 import { authClient } from "~/lib/auth-client";
 
 const signUpSchema = z.object({
@@ -10,7 +19,11 @@ const signUpSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
-export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
+export interface SignUpFormProps {
+  onSwitchToSignIn: () => void;
+}
+
+export default function SignUpForm(props: SignUpFormProps) {
   const navigate = useNavigate();
   const [error, setError] = createSignal<string>();
   const [isSubmitting, setIsSubmitting] = createSignal(false);
@@ -42,8 +55,8 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           }
           navigate("/dashboard");
         },
-        onError: ({ error }) => {
-          setError(error.message);
+        onError: ({ error: authError }) => {
+          setError(authError.message);
         },
       });
     } finally {
@@ -52,46 +65,70 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
   };
 
   return (
-    <div class="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 class="mb-6 text-center text-3xl font-bold">Create Account</h1>
-      <form method="post" onSubmit={submit} class="space-y-4">
-        <div class="space-y-2">
-          <label for="name">Name</label>
-          <input id="name" name="name" minlength="2" required class="w-full rounded border p-2" />
-        </div>
-        <div class="space-y-2">
-          <label for="email">Email</label>
-          <input id="email" name="email" type="email" required class="w-full rounded border p-2" />
-        </div>
-        <div class="space-y-2">
-          <label for="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            minlength="8"
-            required
-            class="w-full rounded border p-2"
-          />
-        </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
-        <button
+    <section class="mx-auto mt-8 w-full max-w-md rounded-overlay border border-border bg-surface p-6 shadow-panel sm:p-8">
+      <div class="mb-6 space-y-1.5 text-center">
+        <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">
+          Create Account
+        </h1>
+        <p class="text-sm text-foreground-subtle">
+          Create a private account to upload and listen to your manga.
+        </p>
+      </div>
+
+      <form method="post" onSubmit={submit} class="space-y-5">
+        <FieldGroup>
+          <Field name="name">
+            <FieldLabel>Name</FieldLabel>
+            <Input autocomplete="name" minlength={2} placeholder="Your name" required />
+          </Field>
+
+          <Field name="email">
+            <FieldLabel>Email</FieldLabel>
+            <Input type="email" autocomplete="email" placeholder="you@example.com" required />
+          </Field>
+
+          <Field name="password">
+            <FieldLabel>Password</FieldLabel>
+            <Input
+              type="password"
+              autocomplete="new-password"
+              minlength={8}
+              placeholder="At least 8 characters"
+              required
+            />
+            <FieldDescription>Must be at least 8 characters.</FieldDescription>
+          </Field>
+        </FieldGroup>
+
+        <Show when={error()}>
+          {(message) => (
+            <p
+              role="alert"
+              class="rounded-control border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
+            >
+              {message()}
+            </p>
+          )}
+        </Show>
+
+        <Button
           type="submit"
-          class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
+          variant="primary"
+          size="lg"
+          class="w-full"
           disabled={!hydrated() || isSubmitting()}
         >
           {isSubmitting() ? "Submitting..." : "Sign Up"}
-        </button>
+        </Button>
       </form>
-      <div class="mt-4 text-center">
-        <button
-          type="button"
-          onClick={onSwitchToSignIn}
-          class="text-sm text-indigo-600 hover:text-indigo-800 hover:underline"
-        >
+
+      <Separator class="my-5" />
+
+      <div class="text-center">
+        <Button type="button" variant="ghost" size="sm" onClick={props.onSwitchToSignIn}>
           Already have an account? Sign In
-        </button>
+        </Button>
       </div>
-    </div>
+    </section>
   );
 }

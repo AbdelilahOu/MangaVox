@@ -1,55 +1,77 @@
 import { useNavigate } from "@solidjs/router";
-import { createSignal, Show } from "solid-js";
+import { Show } from "solid-js";
 
+import {
+  Button,
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui";
 import { authClient, useSession } from "~/lib/auth-client";
 
 export default function UserMenu() {
   const navigate = useNavigate();
   const session = useSession();
-  const [isMenuOpen, setIsMenuOpen] = createSignal(false);
 
   return (
-    <div class="relative inline-block text-left">
+    <div class="inline-flex items-center">
       <Show when={session().isPending}>
-        <div class="h-9 w-24 animate-pulse rounded" />
+        <div
+          role="status"
+          aria-label="Loading account"
+          class="h-9 w-24 animate-pulse rounded-control border border-border bg-surface-elevated"
+        />
       </Show>
 
       <Show when={!session().isPending && !session().data}>
-        <a href="/login" class="inline-block border rounded px-4  text-sm">
+        <Button
+          variant="primary"
+          size="sm"
+          render={(buttonProps) => <a {...buttonProps} href="/login" />}
+        >
           Sign In
-        </a>
+        </Button>
       </Show>
 
-      <Show when={!session().isPending && session().data}>
-        <button
-          type="button"
-          class="inline-block border rounded px-4  text-sm"
-          onClick={() => setIsMenuOpen(!isMenuOpen())}
-        >
-          {session().data?.user.name}
-        </button>
-
-        <Show when={isMenuOpen()}>
-          <div class="absolute right-0 mt-2 w-56 rounded p-1 shadow-sm">
-            <div class="px-4  text-sm">{session().data?.user.email}</div>
-            <button
-              type="button"
-              class="mt-1 w-full border rounded px-4  text-center text-sm"
-              onClick={() => {
-                setIsMenuOpen(false);
-                authClient.signOut({
+      <Show when={!session().isPending ? session().data : null}>
+        {(sessionData) => (
+          <Menu
+            onAction={(value) => {
+              if (value === "sign-out") {
+                void authClient.signOut({
                   fetchOptions: {
                     onSuccess: () => {
                       navigate("/", { replace: true });
                     },
                   },
                 });
-              }}
-            >
-              Sign Out
-            </button>
-          </div>
-        </Show>
+              }
+            }}
+          >
+            <MenuTrigger aria-label="Account menu">
+              <span class="max-w-36 truncate">
+                {sessionData().user.name || sessionData().user.email || "Account"}
+              </span>
+            </MenuTrigger>
+            <MenuContent align="end">
+              <Show when={sessionData().user.email}>
+                {(email) => (
+                  <MenuGroup>
+                    <MenuGroupLabel class="truncate">{email()}</MenuGroupLabel>
+                  </MenuGroup>
+                )}
+              </Show>
+              <MenuSeparator />
+              <MenuItem value="sign-out" class="text-danger data-highlighted:text-danger">
+                Sign Out
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        )}
       </Show>
     </div>
   );
