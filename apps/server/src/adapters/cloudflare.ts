@@ -1,9 +1,11 @@
 import type { Context as ApiContext } from "@MangaVox/api/context";
+import type { MediaStoragePort } from "@MangaVox/api/modules/volumes/volumes.ports";
 import { createAuth as createConfiguredAuth } from "@MangaVox/auth";
 import { type Database, createDb } from "@MangaVox/db";
 
 import type { CloudflareEnv } from "../../cloudflare-env";
 import { ENV } from "./env";
+import { createR2MediaStorage } from "./r2-media";
 
 export function getEnv(override?: CloudflareEnv): CloudflareEnv {
   return override ?? ENV;
@@ -15,6 +17,10 @@ export function getDb(env: CloudflareEnv = ENV): Database {
 
 export function getMediaBucket(env: CloudflareEnv = ENV) {
   return env.MEDIA_BUCKET;
+}
+
+export function getMediaStorage(env: CloudflareEnv = ENV): MediaStoragePort {
+  return createR2MediaStorage(getMediaBucket(env));
 }
 
 export function createAuth(database?: Database, env: CloudflareEnv = ENV) {
@@ -34,5 +40,6 @@ export async function createRequestContext(
   return {
     db,
     session,
+    mediaStorage: getMediaStorage(env),
   };
 }
