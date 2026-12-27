@@ -279,6 +279,12 @@ describe("LibraryScreen", () => {
     expect(screen.getByText("Queued")).toBeTruthy();
     expect(screen.getByText("Failed")).toBeTruthy();
     expect(screen.getByText("Vision provider timed out on page 7")).toBeTruthy();
+
+    // Voice casting links point to /volumes/:volumeId/voices
+    const voiceLinks = screen.getAllByRole("link", { name: "Cast Voices & Audio" });
+    expect(voiceLinks).toHaveLength(2);
+    expect(voiceLinks[0]?.getAttribute("href")).toBe("/volumes/vol-rtl/voices");
+    expect(voiceLinks[1]?.getAttribute("href")).toBe("/volumes/vol-ltr/voices");
   });
 
   it("retries a failed chapter when clicking Retry parse", async () => {

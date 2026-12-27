@@ -91,15 +91,29 @@ export function VolumeCard(props: VolumeCardProps) {
               </div>
             </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              class="text-foreground-subtle hover:text-danger"
-              aria-label={`Delete volume ${props.volume.title}`}
-              onClick={() => props.onRequestDeleteVolume(props.volume)}
-            >
-              Delete volume
-            </Button>
+            <div class="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                render={(buttonProps) => (
+                  <a
+                    {...buttonProps}
+                    href={`/volumes/${encodeURIComponent(props.volume.id)}/voices`}
+                  />
+                )}
+              >
+                Cast Voices & Audio
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="text-foreground-subtle hover:text-danger"
+                aria-label={`Delete volume ${props.volume.title}`}
+                onClick={() => props.onRequestDeleteVolume(props.volume)}
+              >
+                Delete volume
+              </Button>
+            </div>
           </div>
         </div>
       </div>
