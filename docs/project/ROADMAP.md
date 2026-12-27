@@ -4,13 +4,13 @@ Delivery phases for MangaVox. Issues are linked as they are created.
 
 - **Linear project:** https://linear.app/ir7aln/project/mangavox-73918da57c3b
 
-| Phase   | Milestone                        | Status      |
-| ------- | -------------------------------- | ----------- |
-| Phase 0 | Setup & Docs                     | Complete    |
-| Phase 1 | Foundation & Infra Spike (#1)    | Complete    |
-| Phase 2 | Upload & Manga Parsing (#12)     | In Progress |
-| Phase 3 | Voice Casting & ElevenLabs Audio | Planned     |
-| Phase 4 | Synced Reader & Polish           | Planned     |
+| Phase   | Milestone                        | Status   |
+| ------- | -------------------------------- | -------- |
+| Phase 0 | Setup & Docs                     | Complete |
+| Phase 1 | Foundation & Infra Spike (#1)    | Complete |
+| Phase 2 | Upload & Manga Parsing (#12)     | Complete |
+| Phase 3 | Voice Casting & ElevenLabs Audio | Planned  |
+| Phase 4 | Synced Reader & Polish           | Planned  |
 
 ## Phase 0 — complete
 
@@ -31,14 +31,14 @@ Initial Better-T-Stack scaffold and documentation foundation (`AGENTS.md`, `CLAU
   web Worker `API` proxy, SSR session guard, Origin/CSRF checks, security headers, and `evlog` redaction
 - #6 (#9) CI workflow: `.github/workflows/ci.yml` running `env:generate`, `check`, `test`, and `build` on PRs and `main`
 
-## Phase 2 — Upload & Manga Parsing (#12)
+## Phase 2 — complete (#12)
 
-- #13 D1 schema & migrations for volumes, chapters, pages, panels, speech bubbles, and characters
-- #14 Volumes, chapters & private R2 page upload API + media streaming routes
-- #15 Vision parser port, Gemini 2.5 Flash adapter & Cloudflare Workflow for per-chapter parsing
-  (RTL/LTR panel ordering, normalized bubble bounding boxes, speaker attribution, emotion tagging)
-- #16 Client-side `pdfjs-dist` PDF/image-to-WebP splitter & batch uploader UI
-- #17 Private library screen showing volumes, chapters, and live processing status
+- #13 (#18) D1 schema & migrations for volumes, chapters, pages, panels, speech bubbles, and characters
+- #14 (#19) Volumes, chapters & private R2 page upload API + media streaming routes
+- #15 (#20) Vision parser port, Gemini 2.5 Flash adapter & Cloudflare Workflow (`ChapterWorkflow`) for
+  per-chapter parsing (RTL/LTR panel ordering, normalized bubble bounding boxes, speaker attribution, emotion tagging)
+- #16 (#22) Client-side `pdfjs-dist` PDF/image-to-WebP splitter & batch uploader UI (`/upload`)
+- #17 (#21) Private library screen showing volumes, chapters, and live processing status (`/dashboard`)
 
 ## Phase 3 — Voice Casting & ElevenLabs Audio
 

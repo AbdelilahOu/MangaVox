@@ -26,10 +26,17 @@ Follow-ups:<out-of-scope problems found, or "none">
 
 ## Latest handoff
 
-- **Phase 1 complete (#1):** All 5 foundation issues merged to `main` via reviewed PRs with green CI:
-  `#3` (#8 infra spike & `ADR-009`), `#4` (#7 `vp test` harness for `packages/api` & `apps/web`),
-  `#6` (#9 GitHub Actions CI), `#5` (#10 `@ui-sdk/solid` UI foundation & `AppShell`), and `#2` (#11
-  server layout refactor, same-origin `API` proxy, SSR session guard, Origin/CSRF & `evlog` redaction).
-- **Follow-ups noted:** Tighten Better Auth cookie settings (`sameSite: "lax"`) in `packages/auth/src/index.ts`
-  now that auth is same-origin; migrate or retire legacy scaffold components in `apps/web/src/components/`.
-- **Next:** Plan and approve Phase 2 issues (Upload & Manga Parsing) from [ROADMAP](ROADMAP.md).
+- **Phase 2 complete (#12):** All 5 issues merged to `main` via reviewed PRs with green CI:
+  `#13` (#18 D1 manga schema & migrations), `#14` (#19 `volumes` oRPC module, R2 adapter & private
+  `/api/media/pages/:pageId` routes), `#15` (#20 `analysis` oRPC module, Gemini 2.5 Flash adapter,
+  `ChapterWorkflow` & Alchemy `CHAPTER_WORKFLOW` binding), `#17` (#21 private Library UI with live
+  polling & delete confirmation dialogs), and `#16` (#22 browser-only `pdfjs-dist` WebP splitter &
+  `/upload` batch uploader UI).
+- **Follow-ups noted:**
+  - Align `completeChapterUpload` (`status = "queued"` without `workflowInstanceId`) with
+    `startChapterParse` (`analysis.service.ts`) so `completeUpload -> startChapterParse` succeeds
+    without `CONFLICT`, and add `"/upload"` to `PROTECTED_ROUTE_PREFIXES` in
+    `apps/web/src/lib/auth-guard.ts`.
+  - Tighten Better Auth `sameSite: "lax"` cookie config in `packages/auth/src/index.ts`; migrate or
+    retire legacy scaffold components in `apps/web/src/components/`.
+- **Next:** Plan and approve Phase 3 issues (Voice Casting & ElevenLabs Audio) from [ROADMAP](ROADMAP.md).
