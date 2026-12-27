@@ -9,7 +9,7 @@ import {
   type PageAnalysisResult,
 } from "@MangaVox/api/modules/analysis/analysis.schemas";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export type GeminiVisionAdapterOptions = {
@@ -18,16 +18,31 @@ export type GeminiVisionAdapterOptions = {
   fetchImpl?: typeof fetch;
 };
 
+type GeminiGenerateContentPart = {
+  text?: string;
+  thought?: boolean;
+  thoughtSignature?: string;
+};
+
 type GeminiGenerateContentResponse = {
   candidates?: Array<{
     content?: {
-      parts?: Array<{
-        text?: string;
-      }>;
+      parts?: GeminiGenerateContentPart[];
     };
     finishReason?: string;
   }>;
 };
+
+function extractResponseText(payload: GeminiGenerateContentResponse): string {
+  const parts = payload.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter((part): part is GeminiGenerateContentPart & { text: string } => {
+      return !part.thought && typeof part.text === "string";
+    })
+    .map((part) => part.text)
+    .join("")
+    .trim();
+}
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
@@ -212,10 +227,7 @@ export function createGeminiVisionParser(options: GeminiVisionAdapterOptions): V
       }
 
       const payload = (await response.json()) as GeminiGenerateContentResponse;
-      const rawText = payload.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("")
-        .trim();
+      const rawText = extractResponseText(payload);
 
       if (!rawText) {
         throw new Error("Gemini vision response did not contain structured JSON output");
