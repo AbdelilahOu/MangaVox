@@ -21,8 +21,28 @@ describe("AppShell", () => {
 
     expect(screen.getByText("MangaVox")).toBeTruthy();
     const libraryLink = screen.getByRole("link", { name: "Library" });
+    expect(libraryLink.getAttribute("href")).toBe("/dashboard");
     expect(libraryLink.getAttribute("aria-current")).toBe("page");
+
+    const uploadLink = screen.getByRole("link", { name: "Upload" });
+    expect(uploadLink.getAttribute("href")).toBe("/upload");
+    expect(uploadLink.getAttribute("aria-current")).toBeNull();
+
     expect(screen.getByRole("main").textContent).toContain("My Volumes");
+  });
+
+  it("highlights the Upload navigation link when on /upload", () => {
+    render(() => (
+      <AppShell user={{ name: "Test Reader", email: "reader@example.test" }} currentPath="/upload">
+        <h1>Upload Manga</h1>
+      </AppShell>
+    ));
+
+    const libraryLink = screen.getByRole("link", { name: "Library" });
+    expect(libraryLink.getAttribute("aria-current")).toBeNull();
+
+    const uploadLink = screen.getByRole("link", { name: "Upload" });
+    expect(uploadLink.getAttribute("aria-current")).toBe("page");
   });
 
   it("opens the account menu and calls onSignOut when Sign Out is selected", () => {

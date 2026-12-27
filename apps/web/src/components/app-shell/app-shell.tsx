@@ -28,7 +28,10 @@ export type AppShellProps = ParentProps<{
   onSignOut?: () => void;
 }>;
 
-const DEFAULT_NAV_ITEMS: AppShellNavItem[] = [{ to: "/dashboard", label: "Library" }];
+const DEFAULT_NAV_ITEMS: AppShellNavItem[] = [
+  { to: "/dashboard", label: "Library" },
+  { to: "/upload", label: "Upload" },
+];
 
 export function AppShell(props: AppShellProps) {
   const navItems = () => props.navItems ?? DEFAULT_NAV_ITEMS;
