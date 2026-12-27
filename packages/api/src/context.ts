@@ -2,6 +2,7 @@ import type { Session } from "@MangaVox/auth";
 import type { Database } from "@MangaVox/db";
 
 import type { ChapterWorkflowPort } from "./modules/analysis/analysis.ports";
+import type { VoiceCatalogPort } from "./modules/voices/voices.ports";
 import type { MediaStoragePort } from "./modules/volumes/volumes.ports";
 
 export type Context = {
@@ -9,4 +10,5 @@ export type Context = {
   db: Database;
   mediaStorage?: MediaStoragePort;
   chapterWorkflow?: ChapterWorkflowPort;
+  voiceCatalog?: VoiceCatalogPort;
 };
