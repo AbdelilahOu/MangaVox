@@ -71,3 +71,34 @@ Short records. Newest last. Format: context → decision → consequence.
 - **Decision:** Default to Gemini 2.5 Flash for structured JSON + spatial grounding, accessed
   through a `VisionParserPort` interface so Workers AI vision or other models can be swapped in.
 - **Consequence:** Accurate bubble coordinates and emotion tags from day one without vendor lock-in.
+
+## ADR-009 — Alchemy `2.0.0-beta.88` bindings: private server, R2, and Workflows (Phase 1)
+
+- **Context:** Phase 1 needed to verify `@alchemy.run/cloudflare@2.0.0-beta.88` support for a
+  private server Worker, a Service Binding from `apps/web`, a private R2 bucket, and Cloudflare
+  Workflows (including local dev simulation).
+- **Decision:**
+  - **Private server Worker & `BETTER_AUTH_URL`:** Configure `apps/server` with
+    `workersDev: false` and no custom domain or stack URL output. Because Alchemy's
+    `WorkerProvider` throws when `Cloudflare.Worker.URL` is bound on a Worker with
+    `workersDev: false` and no custom domain, provide `BETTER_AUTH_URL` via
+    `Config.String("BETTER_AUTH_URL")` (set to the public web origin) and import it in
+    `packages/infra/.env.schema`.
+  - **Service Binding:** Bind `API: server` on `Cloudflare.Website.Vite("web", ...)` and export
+    `WebEnv = Cloudflare.InferEnv<typeof web>` (infers `API` as a Cloudflare `Service`
+    fetcher), replacing `VITE_SERVER_URL` in `packages/infra/alchemy.run.ts`.
+  - **Private R2 bucket:** Declare `Cloudflare.R2.Bucket("media", { publicAccess: false })` and
+    bind it as `MEDIA_BUCKET` on `apps/server` (inferred as `R2Bucket` in `ServerEnv` and
+    `apps/server/cloudflare-env.d.ts`).
+  - **Cloudflare Workflows:** Confirmed full native support in
+    `@alchemy.run/cloudflare@2.0.0-beta.88` for both production
+    (`Cloudflare.Workflow<Params>("ChapterWorkflow", { className: "ChapterWorkflow" })`,
+    inferred as `Workflow<Params>`) and local dev simulation (`LocalWorkerProvider` lowers
+    locally-hosted workflows onto `@alchemy.run/cloudflare-runtime`'s local workerd Workflow
+    Engine DO with persisted instance state and `nodejs_compat`). Defer adding
+    `CHAPTER_WORKFLOW` to `server.env` until Phase 3 exports `ChapterWorkflow extends
+    WorkflowEntrypoint` from `apps/server/src/index.ts`, since workerd and Cloudflare reject
+    locally-hosted workflow bindings whose class is not exported by the host Worker.
+- **Consequence:** `apps/server` is private with typed `DB` and `MEDIA_BUCKET` bindings,
+  `apps/web` has a typed `API` Service Binding ready for Issue #2, and Phase 3 can add
+  `CHAPTER_WORKFLOW` directly in Alchemy without workarounds or Wrangler.

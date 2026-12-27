@@ -8,16 +8,22 @@ export const db = Cloudflare.D1.Database("database", {
   migrations: "../../packages/db/src/migrations",
 });
 
+export const mediaBucket = Cloudflare.R2.Bucket("media", {
+  publicAccess: false,
+});
+
 export const server = Cloudflare.Worker("server", {
   main: "../../apps/server/src/index.ts",
+  workersDev: false,
   compatibility: {
     flags: ["nodejs_compat"],
   },
   env: {
     DB: db,
+    MEDIA_BUCKET: mediaBucket,
     CORS_ORIGIN: Config.String("CORS_ORIGIN"),
     BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
-    BETTER_AUTH_URL: Cloudflare.Worker.URL,
+    BETTER_AUTH_URL: Config.String("BETTER_AUTH_URL"),
   },
   dev: {
     port: 3000,
@@ -26,6 +32,21 @@ export const server = Cloudflare.Worker("server", {
 
 export type ServerEnv = Cloudflare.InferEnv<typeof server>;
 
+export const web = Cloudflare.Website.Vite("web", {
+  rootDir: "../../apps/web",
+  compatibility: {
+    flags: ["nodejs_compat", "global_fetch_strictly_public"],
+  },
+  env: {
+    API: server,
+  },
+  dev: {
+    port: 3001,
+  },
+});
+
+export type WebEnv = Cloudflare.InferEnv<typeof web>;
+
 export default Alchemy.Stack(
   "MangaVox",
   {
@@ -33,23 +54,10 @@ export default Alchemy.Stack(
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {
-    const serverWorker = yield* server;
-    const webWorker = yield* Cloudflare.Website.Vite("web", {
-      rootDir: "../../apps/web",
-      compatibility: {
-        flags: ["nodejs_compat", "global_fetch_strictly_public"],
-      },
-      env: {
-        VITE_SERVER_URL: serverWorker.url.as<string>(),
-      },
-      dev: {
-        port: 3001,
-      },
-    });
+    const webWorker = yield* web;
 
     return {
       web: webWorker.url,
-      server: serverWorker.url,
     };
   }),
 );
