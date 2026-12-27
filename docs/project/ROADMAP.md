@@ -7,7 +7,7 @@ Delivery phases for MangaVox. Issues are linked as they are created.
 | Phase | Milestone | Status |
 | --- | --- | --- |
 | Phase 0 | Setup & Docs | Complete |
-| Phase 1 | Foundation & Infra Spike | Planned |
+| Phase 1 | Foundation & Infra Spike (#1) | In Progress |
 | Phase 2 | Upload & Manga Parsing | Planned |
 | Phase 3 | Voice Casting & ElevenLabs Audio | Planned |
 | Phase 4 | Synced Reader & Polish | Planned |
@@ -18,19 +18,17 @@ Initial Better-T-Stack scaffold and documentation foundation (`AGENTS.md`, `CLAU
 `docs/project/`). Baseline findings in [ARCHITECTURE](ARCHITECTURE.md) and
 [DECISIONS](DECISIONS.md).
 
-## Phase 1 — Foundation & Cloudflare bindings spike
+## Phase 1 — Foundation & Cloudflare bindings spike (#1)
 
-Planned foundation work (create GitHub issues before starting):
-
-- Spike: Alchemy `2.0.0-beta.88` support and local simulation for private R2 bucket, Cloudflare
+- #3 Spike: Alchemy `2.0.0-beta.88` support and local simulation for private R2 bucket, Cloudflare
   Workflows, and private `apps/server` (`workersDev: false`) behind `apps/web` `API` Service Binding
-- Test harness: API/oRPC, domain services, ownership helpers (`packages/api`), and Solid 2 UI
+- #4 Test harness: API/oRPC, domain services, ownership helpers (`packages/api`), and Solid 2 UI
   component tests (`apps/web`); no `packages/db` or `packages/infra` test suites
-- UI foundation: install `@ui-sdk/solid` + `@ui-sdk/core` + `ui-sdk` skill (`vercel-labs/ui`),
+- #5 UI foundation: install `@ui-sdk/solid` + `@ui-sdk/core` + `ui-sdk` skill (`vercel-labs/ui`),
   design tokens, styled `components/ui` wrappers, and app shell
-- Auth & proxy hardening: same-origin web Worker proxy, SSR session guard, CSRF/origin checks,
-  and evlog redaction
-- CI workflow: `env:generate`, lint, format, type check, tests, and build on PRs
+- #2 Auth & proxy hardening: server layout refactor, same-origin web Worker proxy, SSR session
+  guard, CSRF/origin checks, and evlog redaction
+- #6 CI workflow: `env:generate`, lint, format, type check, tests, and build on PRs
 
 ## Phase 2 — Upload & Manga Parsing
 
