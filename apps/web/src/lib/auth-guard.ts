@@ -1,6 +1,13 @@
 import { proxyToApi, type ProxyApiOptions } from "./api-proxy";
 
-export const PROTECTED_ROUTE_PREFIXES = ["/dashboard", "/library", "/volumes", "/reader"] as const;
+export const PROTECTED_ROUTE_PREFIXES = [
+  "/dashboard",
+  "/library",
+  "/volumes",
+  "/reader",
+  "/upload",
+  "/voices",
+] as const;
 
 export function isProtectedAppPath(pathname: string): boolean {
   return PROTECTED_ROUTE_PREFIXES.some(
