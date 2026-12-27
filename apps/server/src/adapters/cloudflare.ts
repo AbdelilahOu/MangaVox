@@ -1,11 +1,17 @@
 import type { Context as ApiContext } from "@MangaVox/api/context";
+import type {
+  ChapterWorkflowPort,
+  VisionParserPort,
+} from "@MangaVox/api/modules/analysis/analysis.ports";
 import type { MediaStoragePort } from "@MangaVox/api/modules/volumes/volumes.ports";
 import { createAuth as createConfiguredAuth } from "@MangaVox/auth";
 import { type Database, createDb } from "@MangaVox/db";
 
 import type { CloudflareEnv } from "../../cloudflare-env";
+import { createChapterWorkflowAdapter } from "./chapter-workflow";
 import { ENV } from "./env";
 import { createR2MediaStorage } from "./r2-media";
+import { createGeminiVisionParser } from "./vision-gemini";
 
 export function getEnv(override?: CloudflareEnv): CloudflareEnv {
   return override ?? ENV;
@@ -21,6 +27,19 @@ export function getMediaBucket(env: CloudflareEnv = ENV) {
 
 export function getMediaStorage(env: CloudflareEnv = ENV): MediaStoragePort {
   return createR2MediaStorage(getMediaBucket(env));
+}
+
+export function getChapterWorkflow(env: CloudflareEnv = ENV): ChapterWorkflowPort | undefined {
+  if (!env.CHAPTER_WORKFLOW) {
+    return undefined;
+  }
+  return createChapterWorkflowAdapter(env.CHAPTER_WORKFLOW);
+}
+
+export function getVisionParser(env: CloudflareEnv = ENV): VisionParserPort {
+  return createGeminiVisionParser({
+    apiKey: env.GEMINI_API_KEY ?? "",
+  });
 }
 
 export function createAuth(database?: Database, env: CloudflareEnv = ENV) {
@@ -41,5 +60,6 @@ export async function createRequestContext(
     db,
     session,
     mediaStorage: getMediaStorage(env),
+    chapterWorkflow: getChapterWorkflow(env),
   };
 }
