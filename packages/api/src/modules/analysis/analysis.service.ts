@@ -26,6 +26,21 @@ import {
 } from "./analysis.schemas";
 
 const MAX_ERROR_MESSAGE_LENGTH = 500;
+export const CHARACTER_INSERT_CHUNK_SIZE = 10;
+export const PANEL_INSERT_CHUNK_SIZE = 10;
+export const SPEECH_BUBBLE_INSERT_CHUNK_SIZE = 6;
+const IN_ARRAY_CHUNK_SIZE = 50;
+
+export function chunkArray<T>(items: readonly T[], size: number): T[][] {
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new RangeError("Chunk size must be a positive integer");
+  }
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
 
 export type VolumeRecord = {
   id: string;
@@ -216,44 +231,60 @@ export function createDrizzleAnalysisRepository(db: Database): AnalysisRepositor
 
     async listPanelsForPages(pageIds, userId) {
       if (pageIds.length === 0) return [];
-      return db
-        .select({
-          id: panel.id,
-          pageId: panel.pageId,
-          userId: panel.userId,
-          orderIndex: panel.orderIndex,
-          boxX: panel.boxX,
-          boxY: panel.boxY,
-          boxW: panel.boxW,
-          boxH: panel.boxH,
-        })
-        .from(panel)
-        .where(and(inArray(panel.pageId, pageIds), eq(panel.userId, userId)))
-        .orderBy(asc(panel.orderIndex));
+      const results: PanelRecord[] = [];
+      for (const pageIdChunk of chunkArray(pageIds, IN_ARRAY_CHUNK_SIZE)) {
+        const rows = await db
+          .select({
+            id: panel.id,
+            pageId: panel.pageId,
+            userId: panel.userId,
+            orderIndex: panel.orderIndex,
+            boxX: panel.boxX,
+            boxY: panel.boxY,
+            boxW: panel.boxW,
+            boxH: panel.boxH,
+          })
+          .from(panel)
+          .where(and(inArray(panel.pageId, pageIdChunk), eq(panel.userId, userId)))
+          .orderBy(asc(panel.orderIndex));
+        results.push(...rows);
+      }
+      if (pageIds.length > IN_ARRAY_CHUNK_SIZE) {
+        results.sort((a, b) => a.orderIndex - b.orderIndex);
+      }
+      return results;
     },
 
     async listBubblesForPages(pageIds, userId) {
       if (pageIds.length === 0) return [];
-      return db
-        .select({
-          id: speechBubble.id,
-          panelId: speechBubble.panelId,
-          pageId: speechBubble.pageId,
-          userId: speechBubble.userId,
-          characterId: speechBubble.characterId,
-          orderIndex: speechBubble.orderIndex,
-          boxX: speechBubble.boxX,
-          boxY: speechBubble.boxY,
-          boxW: speechBubble.boxW,
-          boxH: speechBubble.boxH,
-          text: speechBubble.text,
-          speakerName: speechBubble.speakerName,
-          emotion: speechBubble.emotion,
-          isNarration: speechBubble.isNarration,
-        })
-        .from(speechBubble)
-        .where(and(inArray(speechBubble.pageId, pageIds), eq(speechBubble.userId, userId)))
-        .orderBy(asc(speechBubble.orderIndex));
+      const results: SpeechBubbleRecord[] = [];
+      for (const pageIdChunk of chunkArray(pageIds, IN_ARRAY_CHUNK_SIZE)) {
+        const rows = await db
+          .select({
+            id: speechBubble.id,
+            panelId: speechBubble.panelId,
+            pageId: speechBubble.pageId,
+            userId: speechBubble.userId,
+            characterId: speechBubble.characterId,
+            orderIndex: speechBubble.orderIndex,
+            boxX: speechBubble.boxX,
+            boxY: speechBubble.boxY,
+            boxW: speechBubble.boxW,
+            boxH: speechBubble.boxH,
+            text: speechBubble.text,
+            speakerName: speechBubble.speakerName,
+            emotion: speechBubble.emotion,
+            isNarration: speechBubble.isNarration,
+          })
+          .from(speechBubble)
+          .where(and(inArray(speechBubble.pageId, pageIdChunk), eq(speechBubble.userId, userId)))
+          .orderBy(asc(speechBubble.orderIndex));
+        results.push(...rows);
+      }
+      if (pageIds.length > IN_ARRAY_CHUNK_SIZE) {
+        results.sort((a, b) => a.orderIndex - b.orderIndex);
+      }
+      return results;
     },
 
     async updateChapterStatus(chapterId, userId, patch) {
@@ -304,8 +335,9 @@ export function createDrizzleAnalysisRepository(db: Database): AnalysisRepositor
     },
 
     async insertCharacters(rows) {
-      if (rows.length === 0) return;
-      await db.insert(character).values(rows).onConflictDoNothing();
+      for (const characterChunk of chunkArray(rows, CHARACTER_INSERT_CHUNK_SIZE)) {
+        await db.insert(character).values(characterChunk).onConflictDoNothing();
+      }
     },
 
     async replacePagePanelsAndBubbles({ pageId, userId, panels: nextPanels, bubbles }) {
@@ -314,11 +346,11 @@ export function createDrizzleAnalysisRepository(db: Database): AnalysisRepositor
         .where(and(eq(speechBubble.pageId, pageId), eq(speechBubble.userId, userId)));
       await db.delete(panel).where(and(eq(panel.pageId, pageId), eq(panel.userId, userId)));
 
-      if (nextPanels.length > 0) {
-        await db.insert(panel).values(nextPanels);
+      for (const panelChunk of chunkArray(nextPanels, PANEL_INSERT_CHUNK_SIZE)) {
+        await db.insert(panel).values(panelChunk);
       }
-      if (bubbles.length > 0) {
-        await db.insert(speechBubble).values(bubbles);
+      for (const bubbleChunk of chunkArray(bubbles, SPEECH_BUBBLE_INSERT_CHUNK_SIZE)) {
+        await db.insert(speechBubble).values(bubbleChunk);
       }
     },
   };
