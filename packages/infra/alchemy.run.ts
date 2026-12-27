@@ -11,6 +11,12 @@ export type ChapterParseWorkflowParams = {
   pageIds?: string[];
 };
 
+export type AudioWorkflowParams = {
+  chapterId: string;
+  userId: string;
+  bubbleIds?: string[];
+};
+
 export const db = Cloudflare.D1.Database("database", {
   migrations: "../../packages/db/src/migrations",
 });
@@ -23,6 +29,10 @@ export const chapterWorkflow = Cloudflare.Workflow<ChapterParseWorkflowParams>("
   className: "ChapterWorkflow",
 });
 
+export const audioWorkflow = Cloudflare.Workflow<AudioWorkflowParams>("AudioWorkflow", {
+  className: "AudioWorkflow",
+});
+
 export const server = Cloudflare.Worker("server", {
   main: "../../apps/server/src/index.ts",
   workersDev: false,
@@ -33,10 +43,14 @@ export const server = Cloudflare.Worker("server", {
     DB: db,
     MEDIA_BUCKET: mediaBucket,
     CHAPTER_WORKFLOW: chapterWorkflow,
+    AUDIO_WORKFLOW: audioWorkflow,
     CORS_ORIGIN: Config.String("CORS_ORIGIN"),
     BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
     BETTER_AUTH_URL: Config.String("BETTER_AUTH_URL"),
     GEMINI_API_KEY: Config.Redacted("GEMINI_API_KEY").pipe(Config.withDefault(Redacted.make(""))),
+    ELEVENLABS_API_KEY: Config.Redacted("ELEVENLABS_API_KEY").pipe(
+      Config.withDefault(Redacted.make("")),
+    ),
   },
   dev: {
     port: 3000,
