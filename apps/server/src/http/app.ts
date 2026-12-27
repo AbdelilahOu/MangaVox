@@ -16,7 +16,7 @@ import {
   logServerError,
   securityHeaders,
 } from "./middleware";
-import { registerHealthRoutes } from "./routes";
+import { registerHealthRoutes, registerMediaRoutes } from "./routes";
 
 export const apiHandler = new OpenAPIHandler(appRouter, {
   plugins: [
@@ -92,6 +92,7 @@ export function createApp(): Hono<EvlogVariables> {
   });
 
   registerHealthRoutes(app);
+  registerMediaRoutes(app);
 
   app.onError((error, c) => {
     logServerError("http.unhandled", error, c);
