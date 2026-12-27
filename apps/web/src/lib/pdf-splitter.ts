@@ -52,6 +52,18 @@ export interface PdfDocumentLike {
   destroy(): Promise<void> | void;
 }
 
+export interface PdfDocumentLoadingTaskLike {
+  destroy?: () => Promise<void> | void;
+}
+
+export interface PdfDocumentProxyLike {
+  numPages: number;
+  getPage(pageNumber: number): Promise<PdfPageLike>;
+  cleanup?: (keepLoadedFonts?: boolean) => Promise<unknown> | void;
+  destroy?: () => Promise<void> | void;
+  loadingTask?: PdfDocumentLoadingTaskLike | null;
+}
+
 export interface CanvasLike {
   width: number;
   height: number;
@@ -243,6 +255,43 @@ function assertBrowserRuntime(deps: PdfSplitterDeps): void {
   }
 }
 
+export function adaptPdfDocumentProxy(
+  documentProxy: PdfDocumentProxyLike,
+  loadingTask?: PdfDocumentLoadingTaskLike | null,
+): PdfDocumentLike {
+  return {
+    get numPages() {
+      return documentProxy.numPages;
+    },
+    getPage: (pageNumber: number) => documentProxy.getPage(pageNumber),
+    destroy: async () => {
+      let cleanupError: unknown;
+      if (typeof documentProxy.cleanup === "function") {
+        try {
+          await documentProxy.cleanup();
+        } catch (error) {
+          cleanupError = error;
+        }
+      }
+
+      if (loadingTask && typeof loadingTask.destroy === "function") {
+        await loadingTask.destroy();
+      } else if (
+        documentProxy.loadingTask &&
+        typeof documentProxy.loadingTask.destroy === "function"
+      ) {
+        await documentProxy.loadingTask.destroy();
+      } else if (typeof documentProxy.destroy === "function") {
+        await documentProxy.destroy();
+      }
+
+      if (cleanupError !== undefined) {
+        throw cleanupError;
+      }
+    },
+  };
+}
+
 async function defaultLoadPdfDocument(data: Uint8Array): Promise<PdfDocumentLike> {
   if (!defaultIsBrowser()) {
     throw new Error("PDF and image splitting can only run in the browser.");
@@ -262,8 +311,15 @@ async function defaultLoadPdfDocument(data: Uint8Array): Promise<PdfDocumentLike
     useSystemFonts: true,
   });
 
-  const documentProxy = await loadingTask.promise;
-  return documentProxy as unknown as PdfDocumentLike;
+  try {
+    const documentProxy = await loadingTask.promise;
+    return adaptPdfDocumentProxy(documentProxy as unknown as PdfDocumentProxyLike, loadingTask);
+  } catch (error) {
+    if (typeof loadingTask.destroy === "function") {
+      await loadingTask.destroy().catch(() => {});
+    }
+    throw error;
+  }
 }
 
 function defaultCreateCanvas(width: number, height: number): CanvasLike {
@@ -442,13 +498,17 @@ export async function splitPdfToWebpPages(
           resolved.deps.releaseCanvas(canvas);
         }
       } finally {
-        page.cleanup();
+        if (typeof page.cleanup === "function") {
+          page.cleanup();
+        }
       }
     }
 
     return pages;
   } finally {
-    await pdf.destroy();
+    if (typeof pdf.destroy === "function") {
+      await pdf.destroy();
+    }
   }
 }
 
