@@ -2,6 +2,7 @@ import type { RouterClient } from "@orpc/server";
 
 import { protectedProcedure, publicProcedure } from "../index";
 import { analysisRouter } from "../modules/analysis/analysis.router";
+import { playbackRouter } from "../modules/playback/playback.router";
 import { quotasRouter } from "../modules/quotas/quotas.router";
 import { ttsRouter } from "../modules/tts/tts.router";
 import { voicesRouter } from "../modules/voices/voices.router";
@@ -19,6 +20,7 @@ export const appRouter = {
   }),
   volumes: volumesRouter,
   analysis: analysisRouter,
+  playback: playbackRouter,
   quotas: quotasRouter,
   voices: voicesRouter,
   tts: ttsRouter,
