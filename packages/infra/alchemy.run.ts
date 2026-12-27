@@ -59,8 +59,11 @@ export const server = Cloudflare.Worker("server", {
 
 export type ServerEnv = Cloudflare.InferEnv<typeof server>;
 
+const webDomain = process.env.WEB_DOMAIN?.trim() || undefined;
+
 export const web = Cloudflare.Website.Vite("web", {
   rootDir: "../../apps/web",
+  ...(webDomain ? { domain: webDomain } : {}),
   compatibility: {
     flags: ["nodejs_compat", "global_fetch_strictly_public"],
   },
