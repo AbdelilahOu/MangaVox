@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  adaptPdfDocumentProxy,
   classifyUploadFiles,
   computeScaledDimensions,
   type CanvasLike,
   type PdfDocumentLike,
+  type PdfDocumentProxyLike,
   type PdfPageLike,
   sortFilesNaturally,
   splitImagesToWebpPages,
@@ -274,5 +276,120 @@ describe("pdf-splitter / sequential PDF & image rendering", () => {
     expect(drawImage).toHaveBeenCalledTimes(2);
     expect(closeSpy).toHaveBeenCalledTimes(2);
     expect(progressEvents).toEqual([1, 2]);
+  });
+});
+
+describe("pdf-splitter / pdfjs-dist v6 document proxy adapter", () => {
+  it("adapts a pdfjs-dist v6 PDFDocumentProxy without .destroy() using cleanup() and loadingTask.destroy()", async () => {
+    const events: string[] = [];
+
+    const loadingTask = {
+      destroy: vi.fn(async () => {
+        events.push("loadingTask.destroy");
+      }),
+    };
+
+    // Mirrors pdfjs-dist v6 PDFDocumentProxy: no .destroy property, only .cleanup() + .loadingTask
+    const v6DocumentProxy: PdfDocumentProxyLike = {
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }) => ({ width: 600 * scale, height: 900 * scale }),
+        render: () => {
+          events.push("render:1");
+          return { promise: Promise.resolve() };
+        },
+        cleanup: () => {
+          events.push("page.cleanup:1");
+        },
+      }),
+      cleanup: vi.fn(async () => {
+        events.push("document.cleanup");
+      }),
+      loadingTask,
+    };
+
+    expect("destroy" in v6DocumentProxy).toBe(false);
+
+    const adapted = adaptPdfDocumentProxy(v6DocumentProxy, loadingTask);
+    const pages = await splitPdfToWebpPages(makeFakeFile("v6.pdf", "application/pdf"), {
+      deps: {
+        isBrowser: () => true,
+        loadPdfDocument: async () => adapted,
+        createCanvas: (width, height) => ({
+          width,
+          height,
+          getContext: () => ({}) as CanvasRenderingContext2D,
+        }),
+        releaseCanvas: (canvas) => {
+          canvas.width = 0;
+          canvas.height = 0;
+        },
+        canvasToWebpBlob: async () => makeFakeWebpBlob(96),
+      },
+    });
+
+    expect(pages).toHaveLength(1);
+    expect(v6DocumentProxy.cleanup).toHaveBeenCalledTimes(1);
+    expect(loadingTask.destroy).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([
+      "render:1",
+      "page.cleanup:1",
+      "document.cleanup",
+      "loadingTask.destroy",
+    ]);
+  });
+
+  it("falls back to documentProxy.loadingTask.destroy() and still destroys task if cleanup() rejects", async () => {
+    const destroyTask = vi.fn(async () => {});
+    const v6DocumentProxy: PdfDocumentProxyLike = {
+      numPages: 0,
+      getPage: async () => {
+        throw new Error("unused");
+      },
+      cleanup: vi.fn(async () => {
+        throw new Error("cleanup failed");
+      }),
+      loadingTask: {
+        destroy: destroyTask,
+      },
+    };
+
+    const adapted = adaptPdfDocumentProxy(v6DocumentProxy);
+
+    await expect(adapted.destroy()).rejects.toThrow("cleanup failed");
+    expect(destroyTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("defensively handles documents without destroy() and pages without cleanup()", async () => {
+    const barePdf = {
+      numPages: 1,
+      getPage: async () =>
+        ({
+          getViewport: ({ scale }: { scale: number }) => ({
+            width: 500 * scale,
+            height: 700 * scale,
+          }),
+          render: () => ({ promise: Promise.resolve() }),
+        }) as unknown as PdfPageLike,
+    } as unknown as PdfDocumentLike;
+
+    const pages = await splitPdfToWebpPages(makeFakeFile("bare.pdf", "application/pdf"), {
+      deps: {
+        isBrowser: () => true,
+        loadPdfDocument: async () => barePdf,
+        createCanvas: (width, height) => ({
+          width,
+          height,
+          getContext: () => ({}) as CanvasRenderingContext2D,
+        }),
+        releaseCanvas: (canvas) => {
+          canvas.width = 0;
+          canvas.height = 0;
+        },
+        canvasToWebpBlob: async () => makeFakeWebpBlob(64),
+      },
+    });
+
+    expect(pages).toHaveLength(1);
   });
 });
