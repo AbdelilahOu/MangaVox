@@ -1,0 +1,38 @@
+import type { Context as ApiContext } from "@MangaVox/api/context";
+import { createAuth as createConfiguredAuth } from "@MangaVox/auth";
+import { type Database, createDb } from "@MangaVox/db";
+
+import type { CloudflareEnv } from "../../cloudflare-env";
+import { ENV } from "./env";
+
+export function getEnv(override?: CloudflareEnv): CloudflareEnv {
+  return override ?? ENV;
+}
+
+export function getDb(env: CloudflareEnv = ENV): Database {
+  return createDb(env);
+}
+
+export function getMediaBucket(env: CloudflareEnv = ENV) {
+  return env.MEDIA_BUCKET;
+}
+
+export function createAuth(database?: Database, env: CloudflareEnv = ENV) {
+  return createConfiguredAuth(env, database ?? getDb(env));
+}
+
+export async function createRequestContext(
+  request: Request,
+  env: CloudflareEnv = ENV,
+): Promise<ApiContext> {
+  const db = getDb(env);
+  const auth = createAuth(db, env);
+  const session = await auth.api.getSession({
+    headers: request.headers,
+  });
+
+  return {
+    db,
+    session,
+  };
+}
