@@ -193,6 +193,9 @@ function createInMemoryVolumesRepo(): VolumesRepository {
         pageCount: 0,
         errorMessage: null,
         workflowInstanceId: null,
+        audioStatus: "idle",
+        audioWorkflowInstanceId: null,
+        audioErrorMessage: null,
         createdAt: now,
         updatedAt: now,
       };
