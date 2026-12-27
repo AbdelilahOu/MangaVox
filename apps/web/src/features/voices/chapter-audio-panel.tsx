@@ -143,6 +143,17 @@ export function ChapterAudioPanel(props: ChapterAudioPanelProps) {
                       >
                         {getActionLabel(chapter, isStarting())}
                       </Button>
+
+                      <Button
+                        variant={chapter.audioStatus === "ready" ? "primary" : "secondary"}
+                        size="sm"
+                        data-audio-ready={chapter.audioStatus === "ready" ? "true" : undefined}
+                        render={(buttonProps) => (
+                          <a {...buttonProps} href={`/reader/${encodeURIComponent(chapter.id)}`} />
+                        )}
+                      >
+                        Open Reader
+                      </Button>
                     </Show>
                   </div>
                 </li>

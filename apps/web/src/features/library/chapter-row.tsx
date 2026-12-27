@@ -53,6 +53,19 @@ export function ChapterRow(props: ChapterRowProps) {
           <span>{statusMeta().label}</span>
         </span>
 
+        <Show when={props.chapter.status === "parsed"}>
+          <Button
+            variant={props.chapter.audioStatus === "ready" ? "primary" : "secondary"}
+            size="sm"
+            data-audio-ready={props.chapter.audioStatus === "ready" ? "true" : undefined}
+            render={(buttonProps) => (
+              <a {...buttonProps} href={`/reader/${encodeURIComponent(props.chapter.id)}`} />
+            )}
+          >
+            Read / Listen
+          </Button>
+        </Show>
+
         <Show when={props.chapter.status === "failed"}>
           <Button
             variant="secondary"
