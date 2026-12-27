@@ -4,13 +4,17 @@ import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  clampAndSnapSpeed,
   findActiveWordIndex,
   flattenChapterBubbles,
+  formatCompactSpeed,
+  formatSpeedLabel,
   getEmotionBadgeMeta,
   normalizedBoxToSvgRect,
   PLAYBACK_SPEEDS,
   ReaderScreen,
   resolveDirectionStep,
+  SPEED_TICKS,
   type AudioTiming,
   type ChapterPlaybackManifest,
   type PlaybackBubble,
@@ -417,7 +421,7 @@ describe("ReaderScreen", () => {
     });
   });
 
-  it("updates playback speed via the speed menu and updates audio playbackRate", async () => {
+  it("updates playback speed via the speed sheet and updates audio playbackRate", async () => {
     getChapterPlaybackManifestMock.mockResolvedValue(makeManifest());
 
     const { container } = renderReaderScreen();
@@ -429,7 +433,9 @@ describe("ReaderScreen", () => {
     fireEvent.click(speedTrigger);
     flush();
 
-    const fasterOption = await screen.findByRole("menuitem", { name: /1\.5x/i });
+    expect(await screen.findByRole("dialog", { name: "Playback speed" })).toBeTruthy();
+
+    const fasterOption = screen.getByRole("button", { name: "1.5x" });
     fireEvent.click(fasterOption);
     flush();
 
@@ -570,5 +576,291 @@ describe("ReaderScreen", () => {
       ).toBe("true");
       expect(screen.getAllByText("Narrator").length).toBeGreaterThan(0);
     });
+  });
+
+  it("ReaderMenu (snippets/130): opens/closes, stays inert when collapsed, keeps readout anchored, and restores focus on Escape", async () => {
+    getChapterPlaybackManifestMock.mockResolvedValue(makeManifest());
+
+    renderReaderScreen();
+    expect(await screen.findByText(/Crimson Blade Vol\. 1/)).toBeTruthy();
+
+    const trigger = screen.getByRole("button", { name: "Reader quick actions" });
+    const menu = screen.getByTestId("reader-quick-actions-menu");
+    const readout = screen.getByTestId("reader-page-readout");
+
+    // Anchored bottom-center readout is visible and non-interactive
+    expect(readout.textContent).toBe("Page 1 of 2 · Bubble 1 of 3");
+    expect(readout.className).toContain("pointer-events-none");
+
+    // Collapsed menu must be aria-hidden, pointer-events-none, and children unfocusable
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(menu.getAttribute("aria-hidden")).toBe("true");
+    expect(menu.getAttribute("data-state")).toBe("closed");
+    expect(menu.className).toContain("pointer-events-none");
+
+    const collapsedControls = menu.querySelectorAll("button, a");
+    expect(collapsedControls.length).toBeGreaterThanOrEqual(6);
+    for (const control of collapsedControls) {
+      expect(control.getAttribute("tabindex")).toBe("-1");
+    }
+
+    // Open menu
+    fireEvent.click(trigger);
+    flush();
+
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(menu.getAttribute("aria-hidden")).toBe("false");
+    expect(menu.getAttribute("data-state")).toBe("open");
+    expect(menu.className).toContain("pointer-events-auto");
+    expect(readout.textContent).toBe("Page 1 of 2 · Bubble 1 of 3");
+
+    for (const control of menu.querySelectorAll("button, a")) {
+      expect(control.getAttribute("tabindex")).toBe("0");
+    }
+
+    // Escape closes the menu and restores focus to the trigger button
+    fireEvent.keyDown(window, { key: "Escape" });
+    flush();
+
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(menu.getAttribute("aria-hidden")).toBe("true");
+    expect(document.activeElement).toBe(trigger);
+
+    // Clicking backdrop dismisses an open menu
+    fireEvent.click(trigger);
+    flush();
+    expect(menu.getAttribute("data-state")).toBe("open");
+
+    fireEvent.click(screen.getByTestId("reader-menu-backdrop"));
+    flush();
+    expect(menu.getAttribute("data-state")).toBe("closed");
+  });
+
+  it("SpeedSheet (shots/0606) — Touch/Pointer drag: previews live, commits snapped 0.05x on release, and restores on pointerCancel or Escape", async () => {
+    getChapterPlaybackManifestMock.mockResolvedValue(makeManifest());
+
+    const { container } = renderReaderScreen();
+    expect(await screen.findByText(/Crimson Blade Vol\. 1/)).toBeTruthy();
+
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    const speedTrigger = screen.getByRole("button", { name: "Playback speed" });
+
+    // Open speed sheet
+    fireEvent.click(speedTrigger);
+    flush();
+
+    const slider = await screen.findByTestId("speed-ruler-slider");
+    const readout = screen.getByTestId("speed-sheet-readout");
+    expect(readout.textContent).toBe("1.00x");
+    expect(readout.getAttribute("data-modified")).toBe("false");
+
+    // Drag left by 52px -> speed increases from 1.00 by ~0.108 -> preview 1.11x (not yet committed)
+    fireEvent(
+      slider,
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        clientX: 200,
+      }),
+    );
+    fireEvent(
+      slider,
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        clientX: 148,
+      }),
+    );
+    flush();
+
+    expect(readout.textContent).toBe("1.11x");
+    expect(readout.getAttribute("data-modified")).toBe("true");
+    expect(readout.className).toContain("text-bubble");
+    expect(audio.playbackRate).toBe(1);
+
+    // Release snaps to nearest 0.05x (1.10x) and commits to audio
+    fireEvent(
+      slider,
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        clientX: 148,
+      }),
+    );
+    flush();
+
+    await waitFor(() => {
+      expect(readout.textContent).toBe("1.10x");
+      expect(audio.playbackRate).toBe(1.1);
+    });
+
+    // Pointer cancel restores startingSpeed (1.00x)
+    fireEvent(
+      slider,
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 2,
+        clientX: 200,
+      }),
+    );
+    fireEvent(
+      slider,
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 2,
+        clientX: 100,
+      }),
+    );
+    flush();
+    expect(readout.textContent).toBe("1.31x");
+
+    fireEvent(
+      slider,
+      new PointerEvent("pointercancel", { bubbles: true, cancelable: true, pointerId: 2 }),
+    );
+    flush();
+
+    await waitFor(() => {
+      expect(readout.textContent).toBe("1.00x");
+      expect(audio.playbackRate).toBe(1);
+    });
+
+    // Change speed then press Escape -> restores startingSpeed, closes sheet, returns focus to opener
+    fireEvent.click(screen.getByRole("button", { name: "1.25x" }));
+    flush();
+    expect(audio.playbackRate).toBe(1.25);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    flush();
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Playback speed" })).toBeNull();
+      expect(audio.playbackRate).toBe(1);
+      expect(document.activeElement).toBe(speedTrigger);
+    });
+  });
+
+  it("SpeedSheet — Keyboard & presets: supports Arrow keys, Home/End, +/- steppers, and preset pills", async () => {
+    getChapterPlaybackManifestMock.mockResolvedValue(makeManifest());
+
+    const { container } = renderReaderScreen();
+    expect(await screen.findByText(/Crimson Blade Vol\. 1/)).toBeTruthy();
+
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    const speedTrigger = screen.getByRole("button", { name: "Playback speed" });
+
+    fireEvent.click(speedTrigger);
+    flush();
+
+    const slider = await screen.findByRole("slider", { name: "Playback speed" });
+    expect(slider.getAttribute("aria-valuemin")).toBe("0.75");
+    expect(slider.getAttribute("aria-valuemax")).toBe("1.5");
+    expect(slider.getAttribute("aria-valuenow")).toBe("1");
+    expect(SPEED_TICKS).toHaveLength(16);
+
+    // ArrowRight (+0.05) -> 1.05x
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("1.05");
+    expect(audio.playbackRate).toBe(1.05);
+
+    // ArrowLeft (-0.05) -> 1.00x
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("1");
+    expect(audio.playbackRate).toBe(1);
+
+    // Home -> 0.75x
+    fireEvent.keyDown(slider, { key: "Home" });
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("0.75");
+    expect(audio.playbackRate).toBe(0.75);
+
+    // End -> 1.50x
+    fireEvent.keyDown(slider, { key: "End" });
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("1.5");
+    expect(audio.playbackRate).toBe(1.5);
+
+    // Stepper buttons (- / +)
+    const decreaseBtn = screen.getByRole("button", { name: "Decrease playback speed" });
+    const increaseBtn = screen.getByRole("button", { name: "Increase playback speed" });
+    expect(increaseBtn.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(decreaseBtn);
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("1.45");
+    expect(audio.playbackRate).toBe(1.45);
+
+    fireEvent.click(increaseBtn);
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("1.5");
+
+    // Quick-snap preset pill 1.25x
+    fireEvent.click(screen.getByRole("button", { name: "1.25x" }));
+    flush();
+    expect(slider.getAttribute("aria-valuenow")).toBe("1.25");
+    expect(audio.playbackRate).toBe(1.25);
+
+    // Helper sanity checks
+    expect(clampAndSnapSpeed(1.13)).toBe(1.15);
+    expect(formatSpeedLabel(1)).toBe("1.00x");
+    expect(formatCompactSpeed(1.25)).toBe("1.25x");
+  });
+
+  it("Reduced motion: sets data-reduced-motion='true' on menu and speed sheet while committing state cleanly", async () => {
+    const matchMediaSpy = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === "(prefers-reduced-motion: reduce)",
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+
+    getChapterPlaybackManifestMock.mockResolvedValue(makeManifest());
+
+    const { container } = renderReaderScreen();
+    expect(await screen.findByText(/Crimson Blade Vol\. 1/)).toBeTruthy();
+
+    const menu = screen.getByTestId("reader-quick-actions-menu");
+    expect(menu.getAttribute("data-reduced-motion")).toBe("true");
+
+    // Row inline CSS vars disable travel & stagger delays under reduced motion
+    const row0 = menu.querySelector('[data-row-index="0"]') as HTMLElement;
+    expect(row0.style.getPropertyValue("--mv-row-offset-y")).toBe("0px");
+    expect(row0.style.getPropertyValue("--mv-row-open-delay")).toBe("0ms");
+
+    // Open menu -> open speed sheet from Row 2
+    fireEvent.click(screen.getByRole("button", { name: "Reader quick actions" }));
+    flush();
+
+    const speedMenuBtn = menu.querySelector('[data-row-index="2"] button') as HTMLButtonElement;
+    fireEvent.click(speedMenuBtn);
+    flush();
+
+    const dialog = await screen.findByTestId("speed-sheet-dialog");
+    const track = screen.getByTestId("speed-ruler-track");
+    expect(dialog.getAttribute("data-reduced-motion")).toBe("true");
+    expect(track.getAttribute("data-reduced-motion")).toBe("true");
+
+    // State still commits cleanly under reduced motion
+    fireEvent.click(screen.getByRole("button", { name: "1.25x" }));
+    flush();
+
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    expect(audio.playbackRate).toBe(1.25);
+
+    matchMediaSpy.mockRestore();
   });
 });

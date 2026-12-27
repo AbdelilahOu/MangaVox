@@ -1,19 +1,10 @@
 import { createMemo, For, Show } from "solid-js";
 
-import {
-  Button,
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuTrigger,
-  Separator,
-} from "~/components/ui";
+import { Button, Separator } from "~/components/ui";
 
 import {
+  formatCompactSpeed,
   getEmotionBadgeMeta,
-  PLAYBACK_SPEEDS,
   type PlaybackBubble,
   type PlaybackSpeed,
   type ReadingDirection,
@@ -32,6 +23,7 @@ export interface PlaybackControlsProps {
   currentBubblePosition: number;
   totalBubbles: number;
   playbackSpeed: PlaybackSpeed;
+  isSpeedSheetOpen: boolean;
   autoAdvance: boolean;
   readingDirection: ReadingDirection;
   isUpdatingDirection: boolean;
@@ -43,7 +35,7 @@ export interface PlaybackControlsProps {
   onNextBubble: () => void;
   onPrevPage: () => void;
   onNextPage: () => void;
-  onChangeSpeed: (speed: PlaybackSpeed) => void;
+  onOpenSpeedSheet: (opener?: HTMLElement | null) => void;
   onToggleAutoAdvance: () => void;
   onToggleReadingDirection: () => void;
 }
@@ -208,38 +200,22 @@ export function PlaybackControls(props: PlaybackControlsProps) {
 
           <Separator orientation="vertical" decorative class="hidden h-5 sm:block" />
 
-          {/* Playback speed menu */}
-          <Menu
-            onAction={(value) => {
-              const numeric = Number(value);
-              const matched = PLAYBACK_SPEEDS.find((speed) => speed === numeric);
-              if (matched !== undefined) {
-                props.onChangeSpeed(matched);
-              }
-            }}
+          {/* Playback speed sheet trigger */}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Playback speed"
+            aria-haspopup="dialog"
+            aria-expanded={props.isSpeedSheetOpen ? "true" : "false"}
+            class={`font-mono ${
+              Math.abs(props.playbackSpeed - 1) > 0.001
+                ? "border-bubble/50 text-bubble"
+                : "text-foreground"
+            }`}
+            onClick={(event) => props.onOpenSpeedSheet(event.currentTarget)}
           >
-            <MenuTrigger aria-label="Playback speed" class="h-8 px-2.5 font-mono text-xs">
-              <span>{props.playbackSpeed}x</span>
-              <span aria-hidden="true" class="text-[10px] text-foreground-subtle">
-                ▾
-              </span>
-            </MenuTrigger>
-            <MenuContent align="end" class="min-w-32">
-              <MenuGroup>
-                <MenuGroupLabel>Playback Speed</MenuGroupLabel>
-                <For each={PLAYBACK_SPEEDS}>
-                  {(speed) => (
-                    <MenuItem value={String(speed)} label={`${speed}x`}>
-                      <span class="font-mono">{speed}x</span>
-                      <Show when={props.playbackSpeed === speed}>
-                        <span class="ms-auto text-[11px] font-medium text-bubble">Active</span>
-                      </Show>
-                    </MenuItem>
-                  )}
-                </For>
-              </MenuGroup>
-            </MenuContent>
-          </Menu>
+            <span>{formatCompactSpeed(props.playbackSpeed)}</span>
+          </Button>
 
           <Button
             variant={props.autoAdvance ? "secondary" : "ghost"}

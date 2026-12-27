@@ -19,10 +19,54 @@ export type {
 
 export type ReadingDirection = ChapterPlaybackManifest["volume"]["readingDirection"];
 
+export const SPEED_MIN = 0.75;
+export const SPEED_MAX = 1.5;
+export const SPEED_STEP = 0.05;
+export const SPEED_TICKS = [
+  0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5,
+] as const;
+
 export const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5] as const;
-export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
+export type PlaybackSpeed = number;
 
 export const READER_POLL_INTERVAL_MS = 3_000;
+
+/**
+ * Clamps a numeric playback speed to `[0.75, 1.50]` and snaps to the nearest `0.05` increment.
+ */
+export function clampAndSnapSpeed(value: number): PlaybackSpeed {
+  if (!Number.isFinite(value)) {
+    return 1;
+  }
+  const clamped = Math.min(SPEED_MAX, Math.max(SPEED_MIN, value));
+  return Math.round(clamped / SPEED_STEP) * SPEED_STEP === 0
+    ? SPEED_MIN
+    : Number((Math.round(clamped / SPEED_STEP) * SPEED_STEP).toFixed(2));
+}
+
+/**
+ * Formats a playback speed with two decimal places for the live scrubber readout (e.g. `1.00x`).
+ */
+export function formatSpeedLabel(speed: number): string {
+  return `${clampAndSnapSpeed(speed).toFixed(2)}x`;
+}
+
+/**
+ * Formats a playback speed compactly for buttons and preset pills (e.g. `1x`, `1.25x`, `1.5x`).
+ */
+export function formatCompactSpeed(speed: number): string {
+  return `${Number(clampAndSnapSpeed(speed).toFixed(2))}x`;
+}
+
+/**
+ * Detects whether the user has requested reduced motion via media query.
+ */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 export interface FlattenedBubbleItem {
   index: number;
