@@ -1,114 +1,151 @@
 # MangaVox
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Solid, Hono, ORPC, and more.
+MangaVox is a private, bring-your-own (BYO) manga-to-audio web app built on Cloudflare Workers. Drop your own manga PDFs or page images, extract panels, speech bubbles, speakers, and emotions with vision AI, assign character voices, and listen with live speech-bubble highlighting.
 
-## Features
+Every uploaded volume, page image, script, and audio clip stays private to the authenticated user who uploaded it. There is no public catalog or cross-user file sharing.
 
-- **TypeScript** - For type safety and improved developer experience
-- **Solid** - Solid application with file-based routing and SSR
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Hono** - Lightweight, performant server framework
-- **oRPC** - End-to-end type-safe APIs with OpenAPI integration
-- **workers** - Runtime environment
-- **Drizzle** - TypeScript-first ORM
-- **Cloudflare D1** - Database engine
-- **Authentication** - Better-Auth
-- **Vite+** - Unified Vite toolchain, workspace task runner, linting, and formatting
+## Using the App
 
-## Getting Started
+1. **Sign up & sign in (`/login`)** — Create an account to access your private library.
+2. **Upload manga (`/upload`)** — Drop a PDF or individual page images. PDF pages are converted to WebP directly in your browser using `pdfjs-dist` (zero server-side PDF rasterization) and uploaded to your private R2 storage.
+3. **Track parsing (`/dashboard`)** — Monitor chapter processing in your private Library while a Cloudflare Workflow extracts panels, speech bubbles, speakers, and emotions.
+4. **Cast voices & generate audio (`/volumes/:volumeId/voices`)** — Map detected characters to ElevenLabs voices and generate expressive audio clips with word-level timestamps.
+5. **Read & listen (`/reader/:chapterId`)** — Play a chapter in the Synced Reader with live SVG bubble highlighting, word-synced captions, a playback speed scrubber, RTL/LTR reading toggle, and keyboard shortcuts.
 
-First, install the dependencies:
+## Tech Stack & AI
+
+| Layer              | Technology                                                                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cloudflare**     | Workers (`apps/web` Solid 2 SSR + private `apps/server` Hono/oRPC behind an `API` Service Binding with no public API URL), D1 (SQLite + Drizzle ORM), private R2 (`MEDIA_BUCKET`), Cloudflare Workflows (`ChapterWorkflow` & `AudioWorkflow`), Alchemy 2 (`packages/infra/alchemy.run.ts`, no Wrangler) |
+| **Frontend**       | Solid 2, `@solidjs/router`, `@tanstack/solid-query`, Tailwind 4, `@ui-sdk/solid`, browser-only `pdfjs-dist`                                                                                                                                                                                             |
+| **AI Providers**   | Google Gemini (`gemini-3.5-flash-lite` via `VisionParserPort`) for panel, bubble, speaker, and emotion extraction; ElevenLabs TTS (`/with-timestamps` via `TtsPort`) for expressive voices and word timing JSON, guarded by per-user monthly quotas and per-user R2 content-hash caching                |
+| **Auth & Tooling** | Better Auth (same-origin cookies), Bun `1.5.0`, Vite+, `evlog` (with secret/PII redaction), `varlock`                                                                                                                                                                                                   |
+
+## Local Development
+
+### Prerequisites
+
+- [Bun](https://bun.sh/) `1.5.0`
+- [Node.js](https://nodejs.org/) `24+`
+
+### Setup
+
+1. Install dependencies:
+
+   ```bash
+   bun install
+   ```
+
+2. Create `apps/server/.env` (see [apps/server/.env.schema](apps/server/.env.schema)):
+
+   ```bash
+   NODE_ENV=development
+   BETTER_AUTH_SECRET="<generate-at-least-32-random-chars>"
+   BETTER_AUTH_URL="http://localhost:3001"
+   CORS_ORIGIN="http://localhost:3001"
+   GEMINI_API_KEY="<your-gemini-api-key>"
+   ELEVENLABS_API_KEY="<your-elevenlabs-api-key>"
+   ```
+
+   You can generate `BETTER_AUTH_SECRET` with `openssl rand -base64 32`. `GEMINI_API_KEY` and `ELEVENLABS_API_KEY` are optional if you only want to boot the app without running vision parsing or TTS generation.
+
+3. Start the web and server Workers locally:
+
+   ```bash
+   bun run dev
+   ```
+
+   Open `http://localhost:3001` in your browser. All `/api/auth/*`, `/rpc/*`, and media requests are proxied same-origin from `apps/web` to `apps/server` over the `API` Service Binding.
+
+### Common Commands
+
+- `bun run dev` — Run both Workers in local dev mode
+- `bun run check` — Run Vite+ lint/format checks and workspace type checks
+- `bun run test` — Run API and web test suites
+- `bun run build` — Build the workspace
+- `bun run format` — Format the repository with Vite+
+- `bun run db:generate` — Generate Drizzle D1 migrations after schema changes
+- `bun run env:generate` — Regenerate `varlock` TypeScript env types after editing `.env.schema`
+
+## Self-Hosting on Cloudflare
+
+MangaVox deploys to your own Cloudflare account with [Alchemy](https://alchemy.run/) (`packages/infra/alchemy.run.ts`) and GitHub Actions (`.github/workflows/deploy.yml`).
+
+### 1. Fork or clone the repository
 
 ```bash
-bun install
+git clone https://github.com/AbdelilahOu/MangaVox.git
+cd MangaVox
 ```
 
-## Database Setup
+### 2. Create a Cloudflare Account API Token
 
-This project uses Cloudflare D1 (SQLite) with Drizzle ORM.
+In the Cloudflare Dashboard, go to **My Profile → API Tokens → Create Token** (Custom Token) with these **Account** permissions:
 
-Runtime database access uses the Cloudflare `DB` binding from `packages/infra/alchemy.run.ts`. If a local `DATABASE_URL` is present, it is only for database tooling.
+- **Workers Scripts:** Read & Write
+- **D1:** Read & Write
+- **Workers R2 Storage:** Read & Write
+- **Workers KV Storage:** Write
+- **Workers Observability:** Write
+- **Account Settings:** Read
+- **Secrets Store:** Read & Write (used for Alchemy state)
 
-Alchemy provisions the D1 database and applies migrations during `deploy`.
+If you want to bind a custom domain (`WEB_DOMAIN`), also include these **Zone** permissions for that zone:
 
-1. Generate migration files:
+- **Zone:** Read
+- **DNS:** Write
+- **Workers Routes:** Write
+- **SSL and Certificates:** Write
+
+### 3. Configure GitHub Actions Secrets & Variables
+
+Using the [GitHub CLI](https://cli.github.com/) in your fork:
 
 ```bash
-bun run db:generate
+# Secrets
+gh secret set CLOUDFLARE_API_TOKEN --body "<your-cloudflare-api-token>"
+gh secret set BETTER_AUTH_SECRET --body "<32-plus-char-random-secret>"
+gh secret set ALCHEMY_PASSWORD --body "<strong-passphrase-for-alchemy-state>"
+gh secret set GEMINI_API_KEY --body "<your-gemini-api-key>"
+gh secret set ELEVENLABS_API_KEY --body "<your-elevenlabs-api-key>"
+
+# Variables
+gh variable set CLOUDFLARE_ACCOUNT_ID --body "<your-account-id>"
+gh variable set BETTER_AUTH_URL --body "https://mangavox.example.com"
+gh variable set CORS_ORIGIN --body "https://mangavox.example.com"
+
+# Optional: bind a custom domain on your Cloudflare zone
+gh variable set WEB_DOMAIN --body "mangavox.example.com"
 ```
 
-Then, run the development server:
+If you are not using a custom domain, leave `WEB_DOMAIN` unset and set `BETTER_AUTH_URL` and `CORS_ORIGIN` to the `*.workers.dev` URL printed by your first deploy, then re-run the workflow.
+
+### 4. Deploy
+
+Push to `main` or trigger **Actions → Deploy → Run workflow** manually in GitHub.
+
+To deploy directly from your machine instead, export the same environment variables (or configure `apps/server/.env` and `packages/infra/.env`) and run:
 
 ```bash
-bun run dev
+bun run --cwd packages/infra deploy -- --stage prod --yes
 ```
-
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation. Run `bun run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-For Cloudflare, Alchemy loads and validates deployment inputs with `varlock/auto-load` in its Node/Bun deployment process. Worker code reads native bindings; web clients use the framework's public env API through `src/env.public.ts` where needed. Alchemy supplies resource URLs and managed database credentials. In-Worker Varlock protections are deferred until an official Alchemy integration is available; see [the non-Wrangler deployment guidance](https://varlock.dev/integrations/cloudflare/#non-wrangler-deploy-tools-alchemy-sst-pulumi).
-
-Bun's automatic env loading is disabled in `bunfig.toml`. The framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
-
-## Deployment
-
-### Alchemy
-
-- Target: web on Cloudflare + server on Cloudflare
-- Configure provider accounts: `cd packages/infra && bunx alchemy profile edit`
-- Dev: bun run dev
-- Deploy: bun run deploy
-- Destroy: bun run destroy
-
-`alchemy profile edit` stores the selected Axiom, Cloudflare, Neon, PlanetScale, and/or Prisma provider profiles under `~/.alchemy`; no provider-specific setup command is required by this scaffold.
-
-Development defaults to `dev_<username>`. Deploy and destroy default to `live_<username>`. Set `ALCHEMY_STAGE` to override the default. For production, run the deploy with an explicit stage from `packages/infra`:
-
-```bash
-cd packages/infra && bunx alchemy deploy --stage production
-```
-
-### Production origins
-
-- Required after the first deploy: set `CORS_ORIGIN` in `apps/server/.env` to the exact deployed web origin, such as `https://app.example.com`, then deploy the server again.
-
-## Git Hooks and Formatting
-
-- Optional native Vite+ hooks: `bun run hooks:setup`
-- Docs: [Vite+ commit hooks](https://viteplus.dev/guide/commit-hooks)
-- Run checks: `bun run check`
 
 ## Project Structure
 
-```
+```text
 MangaVox/
 ├── apps/
-│   ├── web/         # Frontend application (Solid)
-│   └── server/      # Backend API (Hono, ORPC)
+│   ├── web/        # Solid 2 SSR Worker (UI, client-side PDF-to-WebP, same-origin API proxy)
+│   └── server/     # Private Hono + oRPC Worker (HTTP routes, Workflows, Gemini/ElevenLabs/R2 adapters)
 ├── packages/
-│   ├── api/         # API layer / business logic
-│   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
+│   ├── api/        # Domain modules (volumes, pages, analysis, voices, playback, quotas)
+│   ├── auth/       # Better Auth configuration
+│   ├── db/         # Drizzle D1 schema, relations, and migrations
+│   ├── infra/      # Alchemy 2 Cloudflare stack (D1, R2, Workflows, Workers)
+│   └── config/     # Shared TypeScript config
+└── docs/project/   # Architecture, roadmap, decisions, and workflow docs
 ```
 
-## Available Scripts
+## License
 
-- `bun run dev`: Start all applications in development mode
-- `bun run build`: Build all applications
-- `bun run dev:web`: Start only the web application
-- `bun run dev:server`: Start only the server
-- `bun run check-types`: Check TypeScript types across all apps
-- `bun run db:generate`: Generate database client/types
-- `bun run check`: Run Vite+ format/lint checks and workspace TypeScript checks
-- `bun run lint`: Run Vite+ lint checks
-- `bun run format`: Run Vite+ formatting
-- `bun run staged`: Run Vite+ checks against staged files
-- `bun run hooks:setup`: Install Vite+ native Git hooks with `vp config`
+MIT — see [LICENSE](LICENSE).
