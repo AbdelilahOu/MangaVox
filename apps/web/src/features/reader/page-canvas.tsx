@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 
 import { Button } from "~/components/ui";
@@ -12,6 +13,7 @@ export interface PageCanvasProps {
   retryingPageId: string | null;
   onSelectBubble: (bubbleId: string) => void;
   onRetryPageParse: (pageId: string) => void;
+  viewportOverlay?: JSX.Element;
 }
 
 function getBubbleAriaLabel(bubble: PlaybackBubble): string {
@@ -34,7 +36,11 @@ export function PageCanvas(props: PageCanvasProps) {
   );
 
   return (
-    <div class="flex flex-1 flex-col items-center justify-center gap-3">
+    <div
+      class={`relative flex flex-1 flex-col items-center justify-center gap-3 ${
+        props.viewportOverlay ? "pb-14" : ""
+      }`}
+    >
       <Show
         when={props.page}
         fallback={
@@ -201,6 +207,7 @@ export function PageCanvas(props: PageCanvasProps) {
           </>
         )}
       </Show>
+      {props.viewportOverlay}
     </div>
   );
 }

@@ -48,10 +48,93 @@
   /* Shadows */
   --shadow-panel: 0 4px 20px -4px rgb(0 0 0 / 0.55);
   --shadow-overlay: 0 20px 50px -12px rgb(0 0 0 / 0.75);
+
+  /* Motion tokens (Apple Books stagger rise & Spotify speed sheet) */
+  --ease-spring-rise: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-fold: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-rise: 380ms;
+  --duration-fold: 180ms;
+  --duration-fade: 150ms;
 }
 
 @layer base {
   body {
     @apply bg-canvas text-foreground font-sans antialiased selection:bg-accent/30 selection:text-foreground;
+  }
+}
+
+/* Reader quick-actions stagger rise (open-ui snippets/130) */
+.mv-menu-row {
+  transform-origin: bottom right;
+  opacity: 0;
+  transform: translate3d(0, var(--mv-row-offset-y, 42px), 0) scale(0.78);
+  transition:
+    transform var(--duration-fold) var(--ease-fold) var(--mv-row-close-delay, 0ms),
+    opacity var(--duration-fade) ease var(--mv-row-close-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+.mv-menu-row[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform var(--duration-rise) var(--ease-spring-rise) var(--mv-row-open-delay, 0ms),
+    opacity var(--duration-fade) ease-out var(--mv-row-open-delay, 0ms);
+}
+
+/* Reader speed bottom sheet panel (open-ui shots/0606) */
+.mv-sheet-panel {
+  transform-origin: bottom center;
+  opacity: 0;
+  transform: translate3d(0, 24px, 0) scale(0.98);
+  transition:
+    transform var(--duration-fold) var(--ease-fold),
+    opacity var(--duration-fade) ease;
+  will-change: transform, opacity;
+}
+
+.mv-sheet-panel[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform var(--duration-rise) var(--ease-spring-rise),
+    opacity var(--duration-fade) ease-out;
+}
+
+/* Spotify-inspired ruler tick track */
+.mv-ruler-track {
+  transition: transform var(--duration-fold) var(--ease-fold);
+  will-change: transform;
+}
+
+.mv-ruler-track[data-dragging="true"] {
+  transition: none;
+}
+
+/* Explicit reduced-motion overrides (media query + JS data attribute) */
+[data-reduced-motion="true"] .mv-menu-row,
+.mv-menu-row[data-reduced-motion="true"],
+[data-reduced-motion="true"] .mv-sheet-panel,
+.mv-sheet-panel[data-reduced-motion="true"] {
+  transform: none;
+  transition: opacity var(--duration-fade) ease;
+}
+
+[data-reduced-motion="true"] .mv-ruler-track,
+.mv-ruler-track[data-reduced-motion="true"] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-menu-row,
+  .mv-menu-row[data-state="open"],
+  .mv-sheet-panel,
+  .mv-sheet-panel[data-state="open"] {
+    transform: none;
+    transition: opacity var(--duration-fade) ease;
+  }
+
+  .mv-ruler-track {
+    transition: none;
   }
 }

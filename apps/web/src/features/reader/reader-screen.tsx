@@ -23,6 +23,7 @@ import {
   type PlaybackSpeed,
   type ReadingDirection,
 } from "./reader.helpers";
+import { ReaderMenu } from "./reader-menu";
 import {
   useBubbleTimingQuery,
   useChapterPlaybackQuery,
@@ -30,6 +31,7 @@ import {
   useRetryPageParseMutation,
   useUpdateReadingDirectionMutation,
 } from "./reader.queries";
+import { SpeedSheet } from "./speed-sheet";
 
 export interface ReaderScreenProps {
   chapterId: string;
@@ -70,6 +72,8 @@ export function ReaderScreen(props: ReaderScreenProps) {
   const [autoAdvance, setAutoAdvance] = createSignal(true);
   const [currentTimeMs, setCurrentTimeMs] = createSignal(0);
   const [isScriptOpen, setIsScriptOpen] = createSignal(true);
+  const [isSpeedSheetOpen, setIsSpeedSheetOpen] = createSignal(false);
+  const [speedSheetOpener, setSpeedSheetOpener] = createSignal<HTMLElement | null>(null);
   const [actionError, setActionError] = createSignal<string | null>(null);
   const [retryingPageId, setRetryingPageId] = createSignal<string | null>(null);
   const [retryingBubbleId, setRetryingBubbleId] = createSignal<string | null>(null);
@@ -289,7 +293,14 @@ export function ReaderScreen(props: ReaderScreenProps) {
       }
 
       const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) {
+        if (
+          event.defaultPrevented ||
+          isSpeedSheetOpen() ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          isEditableTarget(event.target)
+        ) {
           return;
         }
 
@@ -378,6 +389,11 @@ export function ReaderScreen(props: ReaderScreenProps) {
     } finally {
       setRetryingBubbleId((current) => (current === speechBubbleId ? null : current));
     }
+  };
+
+  const handleOpenSpeedSheet = (opener?: HTMLElement | null) => {
+    setSpeedSheetOpener(opener ?? null);
+    setIsSpeedSheetOpen(true);
   };
 
   return (
@@ -541,6 +557,24 @@ export function ReaderScreen(props: ReaderScreenProps) {
                       retryingPageId={retryingPageId()}
                       onSelectBubble={handleSelectBubble}
                       onRetryPageParse={handleRetryPageParse}
+                      viewportOverlay={
+                        <ReaderMenu
+                          currentPageNumber={currentPage()?.pageNumber ?? 0}
+                          totalPages={data().pages.length}
+                          currentBubblePosition={(activeQueueItem()?.index ?? -1) + 1}
+                          totalBubbles={queue().length}
+                          isScriptOpen={isScriptOpen()}
+                          readingDirection={readingDirection()}
+                          isUpdatingDirection={updateDirectionMutation.isPending}
+                          playbackSpeed={playbackSpeed()}
+                          autoAdvance={autoAdvance()}
+                          volumeId={data().volume.id}
+                          onToggleScript={() => setIsScriptOpen((open) => !open)}
+                          onToggleReadingDirection={handleToggleReadingDirection}
+                          onOpenSpeedSheet={handleOpenSpeedSheet}
+                          onToggleAutoAdvance={() => setAutoAdvance((enabled) => !enabled)}
+                        />
+                      }
                     />
                   </div>
 
@@ -651,6 +685,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
                   currentBubblePosition={(activeQueueItem()?.index ?? -1) + 1}
                   totalBubbles={queue().length}
                   playbackSpeed={playbackSpeed()}
+                  isSpeedSheetOpen={isSpeedSheetOpen()}
                   autoAdvance={autoAdvance()}
                   readingDirection={readingDirection()}
                   isUpdatingDirection={updateDirectionMutation.isPending}
@@ -662,9 +697,18 @@ export function ReaderScreen(props: ReaderScreenProps) {
                   onNextBubble={() => handleStepBubble(1)}
                   onPrevPage={() => handleSelectPage(activePageIndex() - 1)}
                   onNextPage={() => handleSelectPage(activePageIndex() + 1)}
-                  onChangeSpeed={(speed) => setPlaybackSpeed(speed)}
+                  onOpenSpeedSheet={handleOpenSpeedSheet}
                   onToggleAutoAdvance={() => setAutoAdvance((enabled) => !enabled)}
                   onToggleReadingDirection={handleToggleReadingDirection}
+                />
+
+                {/* Spotify-inspired playback speed bottom sheet */}
+                <SpeedSheet
+                  open={isSpeedSheetOpen()}
+                  speed={playbackSpeed()}
+                  openerRef={() => speedSheetOpener()}
+                  onCommit={(speed) => setPlaybackSpeed(speed)}
+                  onClose={() => setIsSpeedSheetOpen(false)}
                 />
               </div>
             )}
