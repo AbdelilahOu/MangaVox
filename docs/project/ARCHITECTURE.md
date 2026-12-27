@@ -5,27 +5,27 @@ Modular monolith on Cloudflare Workers, scaffolded with Better-T-Stack. See
 
 ## Core architecture & stack
 
-| Layer | Technology | Role |
-| --- | --- | --- |
-| **Web App** | Solid 2 + Vite+ + Tailwind 4 + `@ui-sdk/solid` + `pdfjs-dist` | Client-side PDF-to-WebP splitter, character voice UI, synced audio + bubble highlight reader |
-| **API & Server** | Hono 5 + oRPC 1.17 + Better Auth 1.7 + `evlog` + `varlock` | Private Worker (`workersDev: false`) bound to `apps/web` via Service Binding (`API`) |
-| **Database** | Drizzle ORM 1.0 rc on Cloudflare D1 | Volumes, chapters, pages, panels, speech bubbles (text, box, speaker, emotion, timing), voice maps, quotas |
-| **Storage** | Private Cloudflare R2 | User-scoped page WebP images and content-hashed ElevenLabs audio + timestamp JSON |
-| **Async Pipeline** | Cloudflare Workflows | Durable per-chapter/per-page vision parsing and ElevenLabs TTS generation |
-| **AI Providers** | Vision VLM (Gemini 2.5 Flash default) + ElevenLabs TTS | Panel/bubble/speaker/emotion extraction + expressive voice synthesis with timestamps |
-| **Infra** | Alchemy 2 (`packages/infra/alchemy.run.ts`) | Provisions D1, R2, Workflows, private server Worker, and web Worker (no Wrangler) |
+| Layer              | Technology                                                    | Role                                                                                                       |
+| ------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Web App**        | Solid 2 + Vite+ + Tailwind 4 + `@ui-sdk/solid` + `pdfjs-dist` | Client-side PDF-to-WebP splitter, character voice UI, synced audio + bubble highlight reader               |
+| **API & Server**   | Hono 5 + oRPC 1.17 + Better Auth 1.7 + `evlog` + `varlock`    | Private Worker (`workersDev: false`) bound to `apps/web` via Service Binding (`API`)                       |
+| **Database**       | Drizzle ORM 1.0 rc on Cloudflare D1                           | Volumes, chapters, pages, panels, speech bubbles (text, box, speaker, emotion, timing), voice maps, quotas |
+| **Storage**        | Private Cloudflare R2                                         | User-scoped page WebP images and content-hashed ElevenLabs audio + timestamp JSON                          |
+| **Async Pipeline** | Cloudflare Workflows                                          | Durable per-chapter/per-page vision parsing and ElevenLabs TTS generation                                  |
+| **AI Providers**   | Vision VLM (Gemini 2.5 Flash default) + ElevenLabs TTS        | Panel/bubble/speaker/emotion extraction + expressive voice synthesis with timestamps                       |
+| **Infra**          | Alchemy 2 (`packages/infra/alchemy.run.ts`)                   | Provisions D1, R2, Workflows, private server Worker, and web Worker (no Wrangler)                          |
 
 ## Repository layout
 
-| Path              | Role                                                                                                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`        | Solid 2 SSR app, its own Worker (dev `:3001`). Filesystem routes in `src/routes`, oRPC client in `src/utils/orpc.ts`, auth client in `src/lib/auth-client.ts`. |
-| `apps/server`     | Hono Worker (dev `:3000`). Entry `src/index.ts`, oRPC `/rpc`, OpenAPI `/api-reference`, Better Auth `/api/auth/*`, evlog logging.        |
-| `packages/api`    | oRPC routers and `publicProcedure` / `protectedProcedure`. Context = `{ session, db }`. Domain modules go here.                          |
-| `packages/auth`   | Better Auth configuration (`src/index.ts`, `src/client.ts`) backed by Drizzle ORM.                                                        |
-| `packages/db`     | Drizzle schema (`src/schema`), relations (`src/relations.ts`), migrations (`src/migrations`), drizzle-kit config.                         |
-| `packages/infra`  | Alchemy stack (`alchemy.run.ts`): D1, private server Worker (`workersDev: false`, no custom domain), web `Website.Vite` Worker (optional `mangavox.ar7al.dev`) with `API` Service Binding, plus R2 and Workflows bindings. No wrangler. |
-| `packages/config` | Shared `tsconfig.base.json`.                                                                                                              |
+| Path              | Role                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web`        | Solid 2 SSR app, its own Worker (dev `:3001`). Filesystem routes in `src/routes`, oRPC client in `src/utils/orpc.ts`, auth client in `src/lib/auth-client.ts`.                                                                                                                                                                                                                                                           |
+| `apps/server`     | Hono Worker (dev `:3000`). Entry `src/index.ts`, oRPC `/rpc`, OpenAPI `/api-reference`, Better Auth `/api/auth/*`, evlog logging.                                                                                                                                                                                                                                                                                        |
+| `packages/api`    | oRPC routers and `publicProcedure` / `protectedProcedure`. Context = `{ session, db }`. Domain modules go here.                                                                                                                                                                                                                                                                                                          |
+| `packages/auth`   | Better Auth configuration (`src/index.ts`, `src/client.ts`) backed by Drizzle ORM.                                                                                                                                                                                                                                                                                                                                       |
+| `packages/db`     | Drizzle schema (`src/schema`), relations (`src/relations.ts`), migrations (`src/migrations`), drizzle-kit config.                                                                                                                                                                                                                                                                                                        |
+| `packages/infra`  | Alchemy stack (`alchemy.run.ts`): D1 (`DB`), private R2 bucket (`MEDIA_BUCKET`, `publicAccess: false`), private server Worker (`workersDev: false`, no custom domain), web `Website.Vite` Worker (optional `mangavox.ar7al.dev`) with `API` Service Binding (`ServerEnv` / `WebEnv` inferred via `Cloudflare.InferEnv`). Workflows (`CHAPTER_WORKFLOW`) join in Phase 3 once `ChapterWorkflow` is exported. No wrangler. |
+| `packages/config` | Shared `tsconfig.base.json`.                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Execution flow
 
@@ -62,8 +62,8 @@ Never dump files flat into `src/`. Follow this layout across all apps and packag
     `packages/api/src/routers/index.ts`.
   - `<module>.ports.ts`: runtime-agnostic interfaces for Vision VLM, ElevenLabs, R2, Workflows.
   - `<module>.test.ts`: oRPC, service, and ownership tests.
-  Shared non-API logic may become a new `packages/*`. Never put business logic in Hono route
-  handlers or UI components.
+    Shared non-API logic may become a new `packages/*`. Never put business logic in Hono route
+    handlers or UI components.
 - **Database tables (`packages/db/src/`):** `schema/<module>.ts`, exported from `schema/index.ts`;
   relations defined in `relations.ts`.
 - **Cloudflare resources (`packages/infra/`):** declared in `alchemy.run.ts` only.
@@ -86,11 +86,15 @@ Never dump files flat into `src/`. Follow this layout across all apps and packag
 
 ## Known risks and gaps
 
-- **Phase 0 scaffold exposes server URL:** The initial `packages/infra/alchemy.run.ts` passes
-  `VITE_SERVER_URL` to `apps/web`. Phase 1 must switch `apps/server` to `workersDev: false` and
-  bind it via a Cloudflare Service Binding (`API`) proxied through `apps/web`.
-- **Alchemy Workflows & R2 spike:** Verify Alchemy `2.0.0-beta.88` support and local dev
-  behavior for Cloudflare Workflows and R2 bindings before building Phase 2.
+- **Web proxy cutover (Issue #2):** `packages/infra/alchemy.run.ts` now configures `apps/server`
+  with `workersDev: false` and binds it to `apps/web` via the `API` Service Binding (`WebEnv`).
+  `apps/web` still references `VITE_SERVER_URL` in its client code until Issue #2 wires up the
+  same-origin proxy over `env.API`.
+- **Cloudflare Workflows binding timing:** `@alchemy.run/cloudflare@2.0.0-beta.88` supports
+  Workflows in both production and local dev (`LocalWorkerProvider` + workerd Workflow Engine
+  DO), but requires the host Worker to export the declared `WorkflowEntrypoint` class.
+  `CHAPTER_WORKFLOW` will be added to `server.env` in Phase 3 alongside the `ChapterWorkflow`
+  export in `apps/server/src/index.ts` (see [ADR-009](DECISIONS.md)).
 - **Vision bounding-box precision:** Multimodal VLMs can occasionally drift on dense manga
   pages; keep the vision adapter behind a port and store normalized `[0..1000]` coordinates with
   an easy manual/retry fallback in Phase 4.
