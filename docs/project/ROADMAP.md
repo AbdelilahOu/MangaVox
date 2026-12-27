@@ -4,13 +4,13 @@ Delivery phases for MangaVox. Issues are linked as they are created.
 
 - **Linear project:** https://linear.app/ir7aln/project/mangavox-73918da57c3b
 
-| Phase | Milestone | Status |
-| --- | --- | --- |
-| Phase 0 | Setup & Docs | Complete |
-| Phase 1 | Foundation & Infra Spike (#1) | In Progress |
-| Phase 2 | Upload & Manga Parsing | Planned |
-| Phase 3 | Voice Casting & ElevenLabs Audio | Planned |
-| Phase 4 | Synced Reader & Polish | Planned |
+| Phase   | Milestone                        | Status      |
+| ------- | -------------------------------- | ----------- |
+| Phase 0 | Setup & Docs                     | Complete    |
+| Phase 1 | Foundation & Infra Spike (#1)    | In Progress |
+| Phase 2 | Upload & Manga Parsing           | Planned     |
+| Phase 3 | Voice Casting & ElevenLabs Audio | Planned     |
+| Phase 4 | Synced Reader & Polish           | Planned     |
 
 ## Phase 0 — complete
 
