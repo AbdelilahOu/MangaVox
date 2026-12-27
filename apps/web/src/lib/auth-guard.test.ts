@@ -17,6 +17,10 @@ describe("SSR auth session guard", () => {
     expect(isProtectedAppPath("/library")).toBe(true);
     expect(isProtectedAppPath("/volumes/vol-1")).toBe(true);
     expect(isProtectedAppPath("/reader/vol-1/ch-1")).toBe(true);
+    expect(isProtectedAppPath("/upload")).toBe(true);
+    expect(isProtectedAppPath("/upload/chapter")).toBe(true);
+    expect(isProtectedAppPath("/voices")).toBe(true);
+    expect(isProtectedAppPath("/voices/vol-1")).toBe(true);
 
     expect(isProtectedAppPath("/")).toBe(false);
     expect(isProtectedAppPath("/login")).toBe(false);
@@ -102,6 +106,33 @@ describe("SSR auth session guard", () => {
 
     const request = new Request("https://mangavox.ar7al.dev/login", { method: "GET" });
     expect(await guardProtectedRoute(request, { apiBinding })).toBeNull();
+    expect(apiBinding.fetch).not.toHaveBeenCalled();
+  });
+
+  it("redirects unauthenticated SSR requests to /upload and /voices to /login", async () => {
+    const apiBinding: ApiServiceBinding = {
+      fetch: vi.fn(async () => new Response("should not be called", { status: 200 })),
+    };
+
+    const uploadRequest = new Request("https://mangavox.ar7al.dev/upload?volumeId=vol-1", {
+      method: "GET",
+    });
+    const uploadResponse = await guardProtectedRoute(uploadRequest, { apiBinding });
+
+    expect(uploadResponse?.status).toBe(302);
+    expect(uploadResponse?.headers.get("location")).toBe(
+      "/login?redirect=%2Fupload%3FvolumeId%3Dvol-1",
+    );
+    expect(uploadResponse?.headers.get("cache-control")).toBe("no-store");
+
+    const voicesRequest = new Request("https://mangavox.ar7al.dev/voices", {
+      method: "GET",
+    });
+    const voicesResponse = await guardProtectedRoute(voicesRequest, { apiBinding });
+
+    expect(voicesResponse?.status).toBe(302);
+    expect(voicesResponse?.headers.get("location")).toBe("/login?redirect=%2Fvoices");
+    expect(voicesResponse?.headers.get("cache-control")).toBe("no-store");
     expect(apiBinding.fetch).not.toHaveBeenCalled();
   });
 });

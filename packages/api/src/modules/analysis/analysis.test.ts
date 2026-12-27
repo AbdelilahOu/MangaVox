@@ -145,12 +145,14 @@ function seedFixture(
     ownerId?: string;
     readingDirection?: ReadingDirection;
     chapterStatus?: ChapterStatus;
+    workflowInstanceId?: string | null;
     pageStatuses?: PageStatus[];
   } = {},
 ) {
   const ownerId = overrides.ownerId ?? "test-user-1";
   const readingDirection = overrides.readingDirection ?? "rtl";
   const chapterStatus = overrides.chapterStatus ?? "uploading";
+  const workflowInstanceId = overrides.workflowInstanceId ?? null;
   const pageStatuses = overrides.pageStatuses ?? ["uploaded", "uploaded"];
 
   return createInMemoryAnalysisRepository({
@@ -171,7 +173,7 @@ function seedFixture(
         status: chapterStatus,
         pageCount: pageStatuses.length,
         errorMessage: null,
-        workflowInstanceId: null,
+        workflowInstanceId,
       },
     ],
     pages: pageStatuses.map((status, index) => ({
@@ -707,5 +709,68 @@ describe("analysis.router ownership isolation & retry transitions", () => {
     );
 
     expect(enqueueChapterParse).not.toHaveBeenCalled();
+  });
+
+  it("allows startChapterParse when chapter is queued without a workflowInstanceId", async () => {
+    const { store, repo } = seedFixture({
+      chapterStatus: "queued",
+      workflowInstanceId: null,
+      pageStatuses: ["uploaded", "uploaded"],
+    });
+    const enqueueChapterParse = vi
+      .fn<ChapterWorkflowPort["enqueueChapterParse"]>()
+      .mockResolvedValue({ instanceId: "wf-after-complete-upload" });
+    const { owner } = createClients(repo, { enqueueChapterParse });
+
+    const started = await owner.startChapterParse({ chapterId: "ch-1" });
+
+    expect(started).toEqual({
+      chapterId: "ch-1",
+      status: "queued",
+      workflowInstanceId: "wf-after-complete-upload",
+    });
+    expect(store.chapters[0]?.status).toBe("queued");
+    expect(store.chapters[0]?.workflowInstanceId).toBe("wf-after-complete-upload");
+    expect(enqueueChapterParse).toHaveBeenCalledTimes(1);
+    expect(enqueueChapterParse).toHaveBeenCalledWith({
+      chapterId: "ch-1",
+      userId: "test-user-1",
+    });
+  });
+
+  it("rejects startChapterParse with CONFLICT when chapter is queued with a workflowInstanceId or parsing", async () => {
+    const queuedWithWorkflow = seedFixture({
+      chapterStatus: "queued",
+      workflowInstanceId: "wf-existing-1",
+      pageStatuses: ["uploaded"],
+    });
+    const enqueueQueued = vi
+      .fn<ChapterWorkflowPort["enqueueChapterParse"]>()
+      .mockResolvedValue({ instanceId: "wf-unused" });
+    const { owner: queuedOwner } = createClients(queuedWithWorkflow.repo, {
+      enqueueChapterParse: enqueueQueued,
+    });
+
+    await expect(queuedOwner.startChapterParse({ chapterId: "ch-1" })).rejects.toSatisfy(
+      (err: unknown) => err instanceof ORPCError && err.code === "CONFLICT",
+    );
+    expect(enqueueQueued).not.toHaveBeenCalled();
+
+    const parsingChapter = seedFixture({
+      chapterStatus: "parsing",
+      workflowInstanceId: null,
+      pageStatuses: ["uploaded"],
+    });
+    const enqueueParsing = vi
+      .fn<ChapterWorkflowPort["enqueueChapterParse"]>()
+      .mockResolvedValue({ instanceId: "wf-unused" });
+    const { owner: parsingOwner } = createClients(parsingChapter.repo, {
+      enqueueChapterParse: enqueueParsing,
+    });
+
+    await expect(parsingOwner.startChapterParse({ chapterId: "ch-1" })).rejects.toSatisfy(
+      (err: unknown) => err instanceof ORPCError && err.code === "CONFLICT",
+    );
+    expect(enqueueParsing).not.toHaveBeenCalled();
   });
 });

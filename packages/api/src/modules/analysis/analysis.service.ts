@@ -364,7 +364,10 @@ export async function startChapterParse(
     throw new ORPCError("NOT_FOUND");
   }
 
-  if (chapterRow.status === "queued" || chapterRow.status === "parsing") {
+  if (
+    chapterRow.status === "parsing" ||
+    (chapterRow.status === "queued" && Boolean(chapterRow.workflowInstanceId))
+  ) {
     throw new ORPCError("CONFLICT", {
       message: "Chapter parsing is already in progress",
     });
